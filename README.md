@@ -8,6 +8,8 @@ Funktionen:
   die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
 - Buchungen bearbeiten und löschen
+- **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
+  (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)
 - Mitarbeiter und Projekte anlegen, bearbeiten und löschen
 
 ## Voraussetzungen
@@ -122,6 +124,7 @@ frontend/src/
 ├── App.jsx                         Reiter und Laden der Stammdaten
 ├── api.js                          Aufrufe der REST-API
 ├── format.js                       Datum/Stunden formatieren
+├── export.js                       Excel- (exceljs) und PDF-Export (jsPDF)
 └── components/
     ├── TimeRecordForm.jsx          Formular Zeit buchen / bearbeiten
     ├── RecordsView.jsx             Buchungsliste mit Filter und Summen

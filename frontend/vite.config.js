@@ -14,5 +14,7 @@ export default defineConfig({
   build: {
     outDir: '../src/main/resources/static',
     emptyOutDir: true,
+    // exceljs/jspdf werden erst beim Export nachgeladen
+    chunkSizeWarningLimit: 1200,
   },
 });

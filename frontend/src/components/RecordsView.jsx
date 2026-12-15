@@ -3,6 +3,7 @@ import { recordsApi } from '../api.js';
 import { currentMonth, formatDate, formatMinutes, monthRange } from '../format.js';
 import TimeRecordForm from './TimeRecordForm.jsx';
 import Notice from './Notice.jsx';
+import { exportExcel, exportPdf } from '../export.js';
 
 /** Liste der Buchungen mit Filter, Summen, Bearbeiten und Löschen. */
 export default function RecordsView({ employees, projects }) {
@@ -14,6 +15,7 @@ export default function RecordsView({ employees, projects }) {
   const [info, setInfo] = useState(null);
   const [editing, setEditing] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [exporting, setExporting] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +47,24 @@ export default function RecordsView({ employees, projects }) {
     records.forEach((r) => map.set(r.employeeId, (map.get(r.employeeId) || 0) + r.workMinutes));
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   }, [records]);
+
+  async function runExport(kind) {
+    setError(null);
+    setExporting(kind);
+    const names = { employee: employeeName, project: projectName };
+    const filter = {
+      employee: employeeId ? employeeName(Number(employeeId)) : '',
+      project: projectId ? projectName(Number(projectId)) : '',
+      month,
+    };
+    try {
+      await (kind === 'excel' ? exportExcel : exportPdf)(records, names, filter);
+    } catch (err) {
+      setError('Export fehlgeschlagen: ' + err.message);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   async function remove(id) {
     try {
@@ -120,6 +140,17 @@ export default function RecordsView({ employees, projects }) {
         <div className="stat">
           <span className="stat-label">Buchungen</span>
           <span className="stat-value">{records.length}</span>
+        </div>
+        <div className="export">
+          <span className="stat-label">Exportieren</span>
+          <div className="row-actions">
+            <button className="btn small" disabled={records.length === 0 || exporting} onClick={() => runExport('excel')}>
+              {exporting === 'excel' ? 'Erstelle …' : 'Excel'}
+            </button>
+            <button className="btn small" disabled={records.length === 0 || exporting} onClick={() => runExport('pdf')}>
+              {exporting === 'pdf' ? 'Erstelle …' : 'PDF'}
+            </button>
+          </div>
         </div>
         {!employeeId && perEmployee.length > 1 && (
           <ul className="per-employee">
