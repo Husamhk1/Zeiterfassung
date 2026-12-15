@@ -66,6 +66,41 @@ public class EmployeeDao {
         }
     }
 
+    /** Ändert einen Mitarbeiter. Gibt {@code false} zurück, wenn es die ID nicht gibt. */
+    public boolean update(int id, Employee e) {
+        String sql = "UPDATE employees SET first_name = ?, last_name = ?, email = ?, position = ? WHERE employee_id = ?";
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, e.getFirstName());
+            ps.setString(2, e.getLastName());
+            ps.setString(3, e.getEmail());
+            ps.setString(4, e.getPosition());
+            ps.setInt(5, id);
+            boolean found = ps.executeUpdate() == 1;
+            if (found) {
+                e.setId(id);
+            }
+            return found;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Mitarbeiter konnte nicht geändert werden (E-Mail schon vorhanden?): "
+                    + e.getEmail(), ex);
+        }
+    }
+
+    /**
+     * Löscht einen Mitarbeiter. Gibt {@code false} zurück, wenn es die ID nicht gibt.
+     * Hat der Mitarbeiter noch Zeitbuchungen, wird das Löschen abgelehnt.
+     */
+    public boolean delete(int id) {
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM employees WHERE employee_id = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Mitarbeiter " + id
+                    + " kann nicht gelöscht werden, weil noch Zeitbuchungen oder Abwesenheiten vorhanden sind", ex);
+        }
+    }
+
     public boolean exists(int id) {
         return findById(id).isPresent();
     }

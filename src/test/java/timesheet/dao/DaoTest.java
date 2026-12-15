@@ -1,6 +1,7 @@
 package timesheet.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,7 +88,7 @@ class DaoTest {
     @Test
     void buchungFuerUnbekanntenMitarbeiterWirdAbgelehnt() {
         Project p = projects.create(new Project("P1", "Projekt", null));
-        DataAccessException ex = assertThrows(DataAccessException.class, () -> records.create(
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> records.create(
                 TimeRecord.of(13212, p.getId(), LocalDate.of(2026, 12, 15), "9:00", "18:00", 0, null)));
         assertEquals("Mitarbeiter 13212 existiert nicht", ex.getMessage());
     }
@@ -95,7 +96,7 @@ class DaoTest {
     @Test
     void buchungFuerUnbekanntesProjektWirdAbgelehnt() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        assertThrows(DataAccessException.class, () -> records.create(
+        assertThrows(IllegalArgumentException.class, () -> records.create(
                 TimeRecord.of(e.getId(), 54646, LocalDate.of(2026, 12, 15), "9:00", "18:00", 0, null)));
     }
 
@@ -121,5 +122,58 @@ class DaoTest {
         assertEquals(2, december.size());
         assertEquals(Duration.ofMinutes(8 * 60 + 4 * 60 + 30),
                 records.totalWorkTime(e.getId(), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
+    }
+
+    @Test
+    void mitarbeiterAendernUndLoeschen() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        assertTrue(employees.update(e.getId(), new Employee("Max", "Muster", "max.m@example.com", "Teamleiter")));
+        Employee loaded = employees.findById(e.getId()).orElseThrow();
+        assertEquals("Muster", loaded.getLastName());
+        assertEquals("Teamleiter", loaded.getPosition());
+        assertTrue(employees.delete(e.getId()));
+        assertTrue(employees.findById(e.getId()).isEmpty());
+        assertFalse(employees.update(999, new Employee("A", "B", "c@d.de", null)));
+        assertFalse(employees.delete(999));
+    }
+
+    @Test
+    void mitarbeiterMitBuchungenKannNichtGeloeschtWerden() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project p = projects.create(new Project("P1", "Projekt", null));
+        records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 15), "8:00", "9:00", 0, null));
+        assertThrows(DataAccessException.class, () -> employees.delete(e.getId()));
+        assertThrows(DataAccessException.class, () -> projects.delete(p.getId()));
+    }
+
+    @Test
+    void buchungAendernUndLoeschen() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project p = projects.create(new Project("P1", "Projekt", null));
+        TimeRecord t = records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 15), "8:00", "9:00", 0, null));
+        assertTrue(records.update(t.getId(),
+                TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 16), "10:00", "12:30", 15, "geändert")));
+        TimeRecord loaded = records.findById(t.getId()).orElseThrow();
+        assertEquals("geändert", loaded.getComment());
+        assertEquals(LocalDateTime.of(2026, 12, 16, 10, 0), loaded.getStart());
+        assertTrue(records.delete(t.getId()));
+        assertTrue(records.findAll().isEmpty());
+    }
+
+    @Test
+    void suchenMitOptionalenFiltern() {
+        Employee a = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Employee b = employees.create(new Employee("Erika", "Musterfrau", "erika@example.com", null));
+        Project p1 = projects.create(new Project("P1", "Projekt 1", null));
+        Project p2 = projects.create(new Project("P2", "Projekt 2", null));
+        records.create(TimeRecord.of(a.getId(), p1.getId(), LocalDate.of(2026, 11, 30), "8:00", "9:00", 0, null));
+        records.create(TimeRecord.of(a.getId(), p2.getId(), LocalDate.of(2026, 12, 1), "8:00", "9:00", 0, null));
+        records.create(TimeRecord.of(b.getId(), p1.getId(), LocalDate.of(2026, 12, 2), "8:00", "9:00", 0, null));
+
+        assertEquals(3, records.find(null, null, null, null).size());
+        assertEquals(2, records.find(a.getId(), null, null, null).size());
+        assertEquals(2, records.find(null, p1.getId(), null, null).size());
+        assertEquals(2, records.find(null, null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).size());
+        assertEquals(1, records.find(a.getId(), null, LocalDate.of(2026, 12, 1), null).size());
     }
 }
