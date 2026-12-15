@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import timesheet.auth.ForbiddenException;
+import timesheet.auth.UnauthorizedException;
 import timesheet.db.DataAccessException;
 import timesheet.web.Dtos.ErrorDto;
 
@@ -28,6 +30,18 @@ public class ApiExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorDto unreadable(Exception e) {
         return new ErrorDto("Ungültige Anfrage: Daten konnten nicht gelesen werden");
+    }
+
+    @ExceptionHandler(UnauthorizedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorDto unauthorized(UnauthorizedException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorDto forbidden(ForbiddenException e) {
+        return new ErrorDto(e.getMessage());
     }
 
     @ExceptionHandler(NotFoundException.class)

@@ -51,6 +51,19 @@ public class EmployeeDao {
         }
     }
 
+    /** Sucht einen Mitarbeiter per E-Mail (Groß-/Kleinschreibung egal). */
+    public Optional<Employee> findByEmail(String email) {
+        String sql = "SELECT * FROM employees WHERE email = ? COLLATE NOCASE";
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, email);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
+            }
+        } catch (SQLException ex) {
+            throw new DataAccessException("Mitarbeiter konnte nicht gelesen werden", ex);
+        }
+    }
+
     public List<Employee> findAll() {
         String sql = "SELECT * FROM employees ORDER BY last_name, first_name";
         try (Connection conn = db.getConnection();
@@ -97,7 +110,7 @@ public class EmployeeDao {
             return ps.executeUpdate() == 1;
         } catch (SQLException ex) {
             throw new DataAccessException("Mitarbeiter " + id
-                    + " kann nicht gelöscht werden, weil noch Zeitbuchungen oder Abwesenheiten vorhanden sind", ex);
+                    + " kann nicht gelöscht werden, weil noch Zeitbuchungen, Abwesenheiten oder ein Benutzerkonto vorhanden sind", ex);
         }
     }
 

@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { employeesApi, projectsApi } from './api.js';
+import { authApi, employeesApi, hasToken, projectsApi, setUnauthorizedHandler } from './api.js';
 import TimeRecordForm from './components/TimeRecordForm.jsx';
 import RecordsView from './components/RecordsView.jsx';
 import MasterDataView from './components/MasterDataView.jsx';
+import UsersView from './components/UsersView.jsx';
+import AccountView from './components/AccountView.jsx';
+import AuthPage from './components/AuthPage.jsx';
 import Notice from './components/Notice.jsx';
-
-const TABS = [
-  { id: 'book', label: 'Zeit buchen' },
-  { id: 'records', label: 'Buchungen' },
-  { id: 'employees', label: 'Mitarbeiter' },
-  { id: 'projects', label: 'Projekte' },
-];
 
 const EMPLOYEE_FIELDS = [
   { name: 'firstName', label: 'Vorname', required: true },
@@ -25,12 +21,46 @@ const PROJECT_FIELDS = [
   { name: 'description', label: 'Beschreibung', wide: true },
 ];
 
+function tabsFor(isAdmin) {
+  return [
+    { id: 'book', label: 'Zeit buchen' },
+    { id: 'records', label: isAdmin ? 'Buchungen' : 'Meine Buchungen' },
+    ...(isAdmin ? [{ id: 'employees', label: 'Mitarbeiter' }] : []),
+    { id: 'projects', label: 'Projekte' },
+    ...(isAdmin ? [{ id: 'users', label: 'Benutzer' }] : []),
+    { id: 'account', label: 'Mein Konto' },
+  ];
+}
+
 export default function App() {
+  const [me, setMe] = useState(null);
+  const [checking, setChecking] = useState(hasToken());
+  const [authMessage, setAuthMessage] = useState(null);
   const [tab, setTab] = useState('book');
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [saved, setSaved] = useState(null);
+
+  const isAdmin = me?.role === 'ADMIN';
+
+  // Läuft die Anmeldung ab, zurück zur Anmeldeseite
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setMe(null);
+      setAuthMessage('Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.');
+    });
+  }, []);
+
+  // Beim Start: ist noch ein gültiges Token gespeichert?
+  useEffect(() => {
+    if (!hasToken()) return;
+    authApi
+      .me()
+      .then(setMe)
+      .catch(() => setMe(null))
+      .finally(() => setChecking(false));
+  }, []);
 
   const reloadMasterData = useCallback(async () => {
     try {
@@ -39,15 +69,44 @@ export default function App() {
       setProjects(p);
       setLoadError(null);
     } catch (err) {
-      setLoadError('Server nicht erreichbar. Läuft das Spring-Boot-Backend? (' + err.message + ')');
+      setLoadError('Daten konnten nicht geladen werden: ' + err.message);
     }
   }, []);
 
+  // Bei jedem Reiterwechsel neu laden, damit z. B. frisch registrierte Mitarbeiter sofort sichtbar sind
   useEffect(() => {
-    reloadMasterData();
-  }, [reloadMasterData]);
+    if (me) reloadMasterData();
+  }, [me, tab, reloadMasterData]);
 
-  const missingMasterData = employees.length === 0 || projects.length === 0;
+  async function logout() {
+    await authApi.logout().catch(() => {});
+    setMe(null);
+    setAuthMessage('Du wurdest abgemeldet.');
+    setTab('book');
+    setEmployees([]);
+    setProjects([]);
+  }
+
+  if (checking) {
+    return <div className="auth-page"><p className="muted">Lade …</p></div>;
+  }
+
+  if (!me) {
+    return (
+      <AuthPage
+        message={authMessage}
+        onLoggedIn={(user) => {
+          setAuthMessage(null);
+          setMe(user);
+          setTab('book');
+        }}
+      />
+    );
+  }
+
+  const tabs = tabsFor(isAdmin);
+  const missingProjects = projects.length === 0;
+  const myName = me.employee ? `${me.employee.firstName} ${me.employee.lastName}` : me.email;
 
   return (
     <div className="app">
@@ -57,7 +116,7 @@ export default function App() {
           <h1>Zeiterfassung</h1>
         </div>
         <nav className="tabs" role="tablist">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               role="tab"
@@ -72,6 +131,11 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="user-box">
+          <span className="user-name">{myName}</span>
+          <span className={isAdmin ? 'role-badge admin' : 'role-badge'}>{isAdmin ? 'Admin' : 'Mitarbeiter'}</span>
+          <button className="btn small ghost" onClick={logout}>Abmelden</button>
+        </div>
       </header>
 
       <main className="content">
@@ -80,17 +144,14 @@ export default function App() {
         {tab === 'book' && (
           <section className="card narrow">
             <h2>Arbeitszeit buchen</h2>
-            {missingMasterData && !loadError ? (
+            {missingProjects ? (
               <div className="empty">
-                <p>Bevor du Zeit buchen kannst, brauchst du mindestens einen Mitarbeiter und ein Projekt.</p>
-                <div className="row-actions">
-                  {employees.length === 0 && (
-                    <button className="btn" onClick={() => setTab('employees')}>Mitarbeiter anlegen</button>
-                  )}
-                  {projects.length === 0 && (
-                    <button className="btn" onClick={() => setTab('projects')}>Projekt anlegen</button>
-                  )}
-                </div>
+                <p>Es gibt noch keine Projekte, auf die du Zeit buchen kannst.</p>
+                {isAdmin ? (
+                  <button className="btn" onClick={() => setTab('projects')}>Projekt anlegen</button>
+                ) : (
+                  <p>Bitte deine/n Vorgesetzte/n, ein Projekt anzulegen.</p>
+                )}
               </div>
             ) : (
               <>
@@ -103,6 +164,8 @@ export default function App() {
                 <TimeRecordForm
                   employees={employees}
                   projects={projects}
+                  fixedEmployeeId={isAdmin ? null : me.employee?.id}
+                  defaultEmployeeId={me.employee?.id}
                   onSaved={(r, summary) => setSaved(summary)}
                 />
               </>
@@ -110,9 +173,9 @@ export default function App() {
           </section>
         )}
 
-        {tab === 'records' && <RecordsView employees={employees} projects={projects} />}
+        {tab === 'records' && <RecordsView employees={employees} projects={projects} isAdmin={isAdmin} />}
 
-        {tab === 'employees' && (
+        {tab === 'employees' && isAdmin && (
           <MasterDataView
             title="Mitarbeiter"
             singular="Mitarbeiter"
@@ -133,8 +196,13 @@ export default function App() {
             items={projects}
             onChanged={reloadMasterData}
             describe={(p) => `${p.projectNumber} – ${p.projectName}`}
+            readOnly={!isAdmin}
           />
         )}
+
+        {tab === 'users' && isAdmin && <UsersView me={me} employees={employees} />}
+
+        {tab === 'account' && <AccountView me={me} />}
       </main>
     </div>
   );

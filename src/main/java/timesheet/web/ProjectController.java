@@ -7,14 +7,18 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import timesheet.auth.ForbiddenException;
+import timesheet.auth.User;
 import timesheet.dao.ProjectDao;
 import timesheet.model.Project;
 import timesheet.web.Dtos.ProjectDto;
 
+/** Projekte sehen alle angemeldeten Benutzer, ändern dürfen nur Admins. */
 @RestController
 @RequestMapping("/api/projects")
 public class ProjectController {
@@ -37,12 +41,14 @@ public class ProjectController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProjectDto create(@RequestBody ProjectDto dto) {
+    public ProjectDto create(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @RequestBody ProjectDto dto) {
+        ForbiddenException.requireAdmin(me);
         return ProjectDto.from(projects.create(dto.toModel()));
     }
 
     @PutMapping("/{id}")
-    public ProjectDto update(@PathVariable int id, @RequestBody ProjectDto dto) {
+    public ProjectDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id, @RequestBody ProjectDto dto) {
+        ForbiddenException.requireAdmin(me);
         Project p = dto.toModel();
         if (!projects.update(id, p)) {
             throw notFound(id);
@@ -52,7 +58,8 @@ public class ProjectController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable int id) {
+    public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
+        ForbiddenException.requireAdmin(me);
         if (!projects.delete(id)) {
             throw notFound(id);
         }

@@ -1,6 +1,7 @@
 package timesheet;
 
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.time.LocalDate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,9 +10,11 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import timesheet.auth.AuthService;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.ProjectDao;
 import timesheet.dao.TimeRecordDao;
+import timesheet.dao.UserDao;
 import timesheet.db.Database;
 import timesheet.model.Employee;
 import timesheet.model.Project;
@@ -56,10 +59,32 @@ public class ZeiterfassungApplication {
         return new TimeRecordDao(db);
     }
 
+    @Bean
+    public UserDao userDao(Database db) {
+        return new UserDao(db);
+    }
+
+    /**
+     * Admin-Code aus {@code zeiterfassung.admin-code} (bzw. Umgebungsvariable {@code ZEITERFASSUNG_ADMIN_CODE}).
+     * Ist er leer, kann sich niemand als Admin registrieren.
+     */
+    @Bean
+    public AuthService authService(UserDao users, EmployeeDao employees,
+                                   @Value("${zeiterfassung.admin-code:}") String adminCode,
+                                   @Value("${zeiterfassung.login-hours:12}") long loginHours) {
+        if (adminCode.isBlank()) {
+            LOGGER.warn("Kein Admin-Code gesetzt (zeiterfassung.admin-code) – Admin-Registrierung ist abgeschaltet.");
+        } else if (adminCode.length() < 8) {
+            LOGGER.warn("Der Admin-Code ist kürzer als 8 Zeichen – bitte einen längeren, schwer zu erratenden Code wählen.");
+        }
+        return new AuthService(users, employees, adminCode, Duration.ofHours(loginHours));
+    }
+
     /** Legt Beispieldaten an, wenn {@code zeiterfassung.demo=true} gesetzt ist und die DB leer ist. */
     @Bean
     public ApplicationRunner demoData(@Value("${zeiterfassung.demo:false}") boolean demo,
-                                      EmployeeDao employees, ProjectDao projects, TimeRecordDao records) {
+                                      EmployeeDao employees, ProjectDao projects, TimeRecordDao records,
+                                      UserDao users) {
         return args -> {
             if (!demo) {
                 return;
@@ -77,7 +102,13 @@ public class ZeiterfassungApplication {
             records.create(TimeRecord.of(max.getId(), p1.getId(), today.minusDays(2), "8:00", "17:00", 60, "Konzept"));
             records.create(TimeRecord.of(max.getId(), p2.getId(), today.minusDays(1), "9:15", "13:45", 0, "Meeting"));
             records.create(TimeRecord.of(erika.getId(), p2.getId(), today.minusDays(1), "22:00", "6:00", 30, "Nachtschicht"));
-            LOGGER.info("Demo-Daten angelegt.");
+            // Demo-Konten (Passwörter nur für Tests – im echten Betrieb nicht verwenden!)
+            users.create(max.getEmail(), timesheet.auth.PasswordHasher.hash("demo-passwort"),
+                    timesheet.auth.Role.ADMIN, max.getId());
+            users.create(erika.getEmail(), timesheet.auth.PasswordHasher.hash("demo-passwort"),
+                    timesheet.auth.Role.EMPLOYEE, erika.getId());
+            LOGGER.info("Demo-Daten angelegt. Anmelden mit {} (Admin) oder {} (Mitarbeiterin), Passwort: demo-passwort",
+                    max.getEmail(), erika.getEmail());
         };
     }
 }
