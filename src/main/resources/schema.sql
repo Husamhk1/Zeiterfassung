@@ -1,0 +1,41 @@
+-- Datenbankschema der Zeiterfassung.
+-- Wird beim Start automatisch ausgeführt (CREATE TABLE IF NOT EXISTS).
+
+CREATE TABLE IF NOT EXISTS employees (
+    employee_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    first_name  TEXT NOT NULL,
+    last_name   TEXT NOT NULL,
+    email       TEXT NOT NULL UNIQUE,
+    position    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+    project_id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_number TEXT NOT NULL UNIQUE,
+    project_name   TEXT NOT NULL,
+    description    TEXT
+);
+
+-- start_time / end_time: ISO-8601 Datum + Uhrzeit, z. B. 2026-12-15T08:00
+CREATE TABLE IF NOT EXISTS time_records (
+    time_record_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id    INTEGER NOT NULL REFERENCES employees (employee_id),
+    project_id     INTEGER NOT NULL REFERENCES projects (project_id),
+    start_time     TEXT    NOT NULL,
+    end_time       TEXT    NOT NULL,
+    break_minutes  INTEGER NOT NULL DEFAULT 0 CHECK (break_minutes >= 0),
+    comment        TEXT,
+    CHECK (end_time > start_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_time_records_employee ON time_records (employee_id, start_time);
+
+-- Für spätere Erweiterung (Urlaub, Krankheit, ...)
+CREATE TABLE IF NOT EXISTS absences (
+    absence_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees (employee_id),
+    type        TEXT    NOT NULL,
+    start_date  TEXT    NOT NULL,
+    end_date    TEXT    NOT NULL,
+    CHECK (end_date >= start_date)
+);

@@ -1,1 +1,6 @@
 /target/
+
+# Lokale Datenbanken nicht ins Repository einchecken (personenbezogene Daten!)
+# Die Struktur steht in src/main/resources/schema.sql und wird beim Start angelegt.
+databank/zeiterfassung.db
+*.db-journal
