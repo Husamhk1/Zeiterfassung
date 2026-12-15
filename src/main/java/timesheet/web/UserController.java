@@ -1,0 +1,76 @@
+package timesheet.web;
+
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import timesheet.auth.ForbiddenException;
+import timesheet.auth.Role;
+import timesheet.auth.User;
+import timesheet.dao.UserDao;
+
+/** Benutzerverwaltung – nur für Admins. */
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+    private final UserDao users;
+
+    public UserController(UserDao users) {
+        this.users = users;
+    }
+
+    public record UserDto(int id, String email, String role, int employeeId) {
+        static UserDto from(User u) {
+            return new UserDto(u.id(), u.email(), u.role().name(), u.employeeId());
+        }
+    }
+
+    public record RoleRequest(String role) {
+    }
+
+    @GetMapping
+    public List<UserDto> list(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me) {
+        ForbiddenException.requireAdmin(me);
+        return users.findAll().stream().map(UserDto::from).toList();
+    }
+
+    @PutMapping("/{id}/role")
+    public UserDto changeRole(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me,
+                              @PathVariable int id, @RequestBody RoleRequest req) {
+        ForbiddenException.requireAdmin(me);
+        Role role;
+        try {
+            role = Role.valueOf(String.valueOf(req.role()).toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unbekannte Rolle: " + req.role());
+        }
+        User target = users.findById(id).orElseThrow(() -> new NotFoundException("Konto " + id + " existiert nicht"));
+        if (target.isAdmin() && role != Role.ADMIN && users.countAdmins() <= 1) {
+            throw new IllegalArgumentException("Der letzte Admin kann nicht herabgestuft werden");
+        }
+        users.updateRole(id, role);
+        return UserDto.from(users.findById(id).orElseThrow());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
+        ForbiddenException.requireAdmin(me);
+        if (me.id() == id) {
+            throw new IllegalArgumentException("Das eigene Konto kann nicht gelöscht werden");
+        }
+        User target = users.findById(id).orElseThrow(() -> new NotFoundException("Konto " + id + " existiert nicht"));
+        if (target.isAdmin() && users.countAdmins() <= 1) {
+            throw new IllegalArgumentException("Der letzte Admin kann nicht gelöscht werden");
+        }
+        users.delete(id);
+    }
+}

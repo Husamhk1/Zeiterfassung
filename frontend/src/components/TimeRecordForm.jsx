@@ -3,9 +3,10 @@ import { recordsApi } from '../api.js';
 import { formatMinutes, previewMinutes, todayIso, formatDate } from '../format.js';
 import Notice from './Notice.jsx';
 
-function emptyRecord(employees, projects) {
+function emptyRecord(employees, projects, defaultEmployeeId) {
+  const preferred = employees.find((e) => e.id === defaultEmployeeId);
   return {
-    employeeId: employees[0]?.id ?? '',
+    employeeId: preferred?.id ?? employees[0]?.id ?? '',
     projectId: projects[0]?.id ?? '',
     date: todayIso(),
     startTime: '08:00',
@@ -18,9 +19,13 @@ function emptyRecord(employees, projects) {
 /**
  * Formular zum Anlegen oder Bearbeiten einer Zeitbuchung.
  * Mit `initial` wird eine vorhandene Buchung bearbeitet.
+ * Mit `fixedEmployeeId` (Mitarbeiter-Ansicht) wird immer für diese Person gebucht, ohne Auswahl.
  */
-export default function TimeRecordForm({ employees, projects, initial, onSaved, onCancel }) {
-  const [form, setForm] = useState(() => (initial ? { ...initial, comment: initial.comment ?? '' } : emptyRecord(employees, projects)));
+export default function TimeRecordForm({ employees, projects, initial, onSaved, onCancel, fixedEmployeeId, defaultEmployeeId }) {
+  const [form, setForm] = useState(() => {
+    const base = initial ? { ...initial, comment: initial.comment ?? '' } : emptyRecord(employees, projects, defaultEmployeeId);
+    return fixedEmployeeId ? { ...base, employeeId: fixedEmployeeId } : base;
+  });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +39,7 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     setError(null);
     setBusy(true);
     const payload = {
-      employeeId: Number(form.employeeId),
+      employeeId: Number(fixedEmployeeId ?? form.employeeId),
       projectId: Number(form.projectId),
       date: form.date,
       startTime: form.startTime,
@@ -62,17 +67,19 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     <form className="form" onSubmit={submit}>
       {error && <Notice type="error">{error}</Notice>}
 
-      <div className="grid-2">
-        <label>
-          Mitarbeiter
-          <select value={form.employeeId} onChange={set('employeeId')} required>
-            {employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.firstName} {e.lastName}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className={fixedEmployeeId ? 'grid-1' : 'grid-2'}>
+        {!fixedEmployeeId && (
+          <label>
+            Mitarbeiter
+            <select value={form.employeeId} onChange={set('employeeId')} required>
+              {employees.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.firstName} {e.lastName}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Projekt
           <select value={form.projectId} onChange={set('projectId')} required>

@@ -6,7 +6,7 @@ import Notice from './Notice.jsx';
 import { exportExcel, exportPdf } from '../export.js';
 
 /** Liste der Buchungen mit Filter, Summen, Bearbeiten und Löschen. */
-export default function RecordsView({ employees, projects }) {
+export default function RecordsView({ employees, projects, isAdmin }) {
   const [employeeId, setEmployeeId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [month, setMonth] = useState(currentMonth());
@@ -53,7 +53,7 @@ export default function RecordsView({ employees, projects }) {
     setExporting(kind);
     const names = { employee: employeeName, project: projectName };
     const filter = {
-      employee: employeeId ? employeeName(Number(employeeId)) : '',
+      employee: employeeId ? employeeName(Number(employeeId)) : !isAdmin && employees[0] ? employeeName(employees[0].id) : '',
       project: projectId ? projectName(Number(projectId)) : '',
       month,
     };
@@ -80,19 +80,21 @@ export default function RecordsView({ employees, projects }) {
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Buchungen</h2>
+        <h2>{isAdmin ? 'Buchungen' : 'Meine Buchungen'}</h2>
         <div className="filters">
-          <label>
-            Mitarbeiter
-            <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-              <option value="">Alle</option>
-              {employees.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.firstName} {e.lastName}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isAdmin && (
+            <label>
+              Mitarbeiter
+              <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+                <option value="">Alle</option>
+                {employees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.firstName} {e.lastName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             Projekt
             <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -122,6 +124,7 @@ export default function RecordsView({ employees, projects }) {
             employees={employees}
             projects={projects}
             initial={editing}
+            fixedEmployeeId={isAdmin ? null : editing.employeeId}
             onCancel={() => setEditing(null)}
             onSaved={() => {
               setEditing(null);
@@ -172,7 +175,7 @@ export default function RecordsView({ employees, projects }) {
             <thead>
               <tr>
                 <th>Datum</th>
-                <th>Mitarbeiter</th>
+                {isAdmin && <th>Mitarbeiter</th>}
                 <th>Projekt</th>
                 <th>Zeit</th>
                 <th className="num">Pause</th>
@@ -185,7 +188,7 @@ export default function RecordsView({ employees, projects }) {
               {records.map((r) => (
                 <tr key={r.id} className={editing?.id === r.id ? 'selected' : ''}>
                   <td className="nowrap">{formatDate(r.date)}</td>
-                  <td>{employeeName(r.employeeId)}</td>
+                  {isAdmin && <td>{employeeName(r.employeeId)}</td>}
                   <td>{projectName(r.projectId)}</td>
                   <td className="nowrap">
                     {r.startTime} – {r.endTime}

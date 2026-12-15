@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,104 +23,203 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Testet die REST-API von außen, mit einer eigenen temporären Datenbank. */
+/** Testet die REST-API von außen, inkl. Anmeldung und Rechten, mit eigener temporärer Datenbank. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApiTest {
+
+    private static final String ADMIN_CODE = "test-admin-code";
 
     @TempDir
     static Path tempDir;
 
     @DynamicPropertySource
-    static void dbPath(DynamicPropertyRegistry registry) {
+    static void properties(DynamicPropertyRegistry registry) {
         registry.add("zeiterfassung.db", () -> tempDir.resolve("api-test.db").toString());
-    }
-
-    /** Alle Tests teilen sich eine DB, darum eindeutige E-Mails/Projektnummern pro Test. */
-    private static String unique(String prefix) {
-        return prefix + "-" + UUID.randomUUID();
+        registry.add("zeiterfassung.admin-code", () -> ADMIN_CODE);
     }
 
     @Autowired
     private MockMvc mvc;
 
-    private int createEmployee(String email) throws Exception {
-        String body = mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"Max\",\"lastName\":\"Mustermann\",\"email\":\"" + email + "\"}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+    /** Ein Admin und zwei Mitarbeiter, pro Test neu (eindeutige E-Mails, weil sich alle Tests eine DB teilen). */
+    private Account admin;
+    private Account anna;
+    private Account ben;
+    private int projectId;
+
+    private record Account(String token, int employeeId) {
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        admin = register("Chef", ADMIN_CODE);
+        anna = register("Anna", null);
+        ben = register("Ben", null);
+        String body = mvc.perform(as(admin, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectNumber\":\"" + unique("P") + "\",\"projectName\":\"Website\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        projectId = JsonPath.read(body, "$.id");
+    }
+
+    private static String unique(String prefix) {
+        return prefix + "-" + UUID.randomUUID();
+    }
+
+    private Account register(String name, String adminCode) throws Exception {
+        String json = "{\"firstName\":\"" + name + "\",\"lastName\":\"Test\",\"email\":\"" + unique(name) + "@example.com\","
+                + "\"password\":\"passwort123\"" + (adminCode == null ? "" : ",\"adminCode\":\"" + adminCode + "\"") + "}";
+        String body = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return new Account(JsonPath.read(body, "$.token"), JsonPath.read(body, "$.user.employee.id"));
+    }
+
+    private static MockHttpServletRequestBuilder as(Account a, MockHttpServletRequestBuilder req) {
+        return req.header("Authorization", "Bearer " + a.token());
+    }
+
+    private String booking(int employeeId) {
+        return "{\"employeeId\":" + employeeId + ",\"projectId\":" + projectId + ",\"date\":\"2026-12-15\","
+                + "\"startTime\":\"08:00\",\"endTime\":\"17:00\",\"breakMinutes\":60,\"comment\":\"Konzept\"}";
+    }
+
+    private int book(Account who, int employeeId) throws Exception {
+        String body = mvc.perform(as(who, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(employeeId)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.id");
     }
 
-    private int createProject(String number) throws Exception {
-        String body = mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"projectNumber\":\"" + number + "\",\"projectName\":\"Website\"}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.id");
+    // ---------- Anmeldung ----------
+
+    @Test
+    void ohneAnmeldungGibt401() throws Exception {
+        mvc.perform(get("/api/time-records")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/employees").header("Authorization", "Bearer falsch")).andExpect(status().isUnauthorized());
     }
 
     @Test
-    void zeitBuchenUndLesen() throws Exception {
-        int e = createEmployee(unique("max") + "@example.com");
-        int p = createProject(unique("P"));
-        mvc.perform(post("/api/time-records").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"employeeId\":" + e + ",\"projectId\":" + p + ",\"date\":\"2026-12-15\","
-                                + "\"startTime\":\"08:00\",\"endTime\":\"17:00\",\"breakMinutes\":60,\"comment\":\"Konzept\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.workMinutes", is(480)))
-                .andExpect(jsonPath("$.endsNextDay", is(false)));
+    void rollenNachRegistrierung() throws Exception {
+        mvc.perform(as(admin, get("/api/auth/me"))).andExpect(jsonPath("$.role", is("ADMIN")));
+        mvc.perform(as(anna, get("/api/auth/me"))).andExpect(jsonPath("$.role", is("EMPLOYEE")));
+    }
 
-        mvc.perform(get("/api/time-records").param("employeeId", String.valueOf(e))
-                        .param("from", "2026-12-01").param("to", "2026-12-31"))
+    @Test
+    void falscherAdminCodeGibt400() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"X\",\"lastName\":\"Y\",\"email\":\"" + unique("x") + "@example.com\","
+                                + "\"password\":\"passwort123\",\"adminCode\":\"falsch\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", is("Der Admin-Code ist falsch")));
+    }
+
+    @Test
+    void abmeldenMachtTokenUngueltig() throws Exception {
+        mvc.perform(as(anna, post("/api/auth/logout"))).andExpect(status().isNoContent());
+        mvc.perform(as(anna, get("/api/auth/me"))).andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Rechte der Mitarbeiter ----------
+
+    @Test
+    void mitarbeiterSiehtNurEigeneBuchungen() throws Exception {
+        book(anna, anna.employeeId());
+        book(ben, ben.employeeId());
+
+        mvc.perform(as(anna, get("/api/time-records")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].date", is("2026-12-15")))
-                .andExpect(jsonPath("$[0].startTime", is("08:00")))
-                .andExpect(jsonPath("$[0].comment", is("Konzept")));
+                .andExpect(jsonPath("$[0].employeeId", is(anna.employeeId())));
+        mvc.perform(as(anna, get("/api/time-records").param("employeeId", String.valueOf(ben.employeeId()))))
+                .andExpect(status().isForbidden());
     }
+
+    @Test
+    void mitarbeiterKannNichtFuerAndereBuchen() throws Exception {
+        mvc.perform(as(anna, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(ben.employeeId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void mitarbeiterKannFremdeBuchungNichtAendernOderLoeschen() throws Exception {
+        int bens = book(ben, ben.employeeId());
+        mvc.perform(as(anna, get("/api/time-records/" + bens))).andExpect(status().isNotFound());
+        mvc.perform(as(anna, put("/api/time-records/" + bens)).contentType(MediaType.APPLICATION_JSON)
+                .content(booking(anna.employeeId()))).andExpect(status().isNotFound());
+        mvc.perform(as(anna, delete("/api/time-records/" + bens))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void mitarbeiterKannEigeneBuchungAendernUndLoeschen() throws Exception {
+        int own = book(anna, anna.employeeId());
+        mvc.perform(as(anna, put("/api/time-records/" + own)).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(anna.employeeId()).replace("17:00", "18:00")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.workMinutes", is(540)));
+        // ... aber nicht einem anderen Mitarbeiter zuschieben
+        mvc.perform(as(anna, put("/api/time-records/" + own)).contentType(MediaType.APPLICATION_JSON)
+                .content(booking(ben.employeeId()))).andExpect(status().isForbidden());
+        mvc.perform(as(anna, delete("/api/time-records/" + own))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void mitarbeiterSiehtProjekteDarfSieAberNichtAendern() throws Exception {
+        mvc.perform(as(anna, get("/api/projects"))).andExpect(status().isOk());
+        mvc.perform(as(anna, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"projectNumber\":\"X\",\"projectName\":\"Y\"}")).andExpect(status().isForbidden());
+        mvc.perform(as(anna, delete("/api/projects/" + projectId))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void mitarbeiterSiehtNurSichSelbstInDerMitarbeiterliste() throws Exception {
+        mvc.perform(as(anna, get("/api/employees")))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id", is(anna.employeeId())));
+        mvc.perform(as(anna, get("/api/employees/" + ben.employeeId()))).andExpect(status().isForbidden());
+        mvc.perform(as(anna, get("/api/users"))).andExpect(status().isForbidden());
+    }
+
+    // ---------- Rechte der Admins ----------
+
+    @Test
+    void adminSiehtUndBearbeitetAlles() throws Exception {
+        int annas = book(anna, anna.employeeId());
+        book(admin, ben.employeeId()); // Admin darf für andere buchen
+
+        mvc.perform(as(admin, get("/api/time-records").param("employeeId", String.valueOf(ben.employeeId()))))
+                .andExpect(jsonPath("$", hasSize(1)));
+        mvc.perform(as(admin, delete("/api/time-records/" + annas))).andExpect(status().isNoContent());
+        mvc.perform(as(admin, get("/api/users"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void adminKannRolleAendern() throws Exception {
+        String users = mvc.perform(as(admin, get("/api/users"))).andReturn().getResponse().getContentAsString();
+        List<Integer> ids = JsonPath.read(users, "$[?(@.employeeId == " + anna.employeeId() + ")].id");
+        int annaUserId = ids.get(0);
+        mvc.perform(as(admin, put("/api/users/" + annaUserId + "/role")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role", is("ADMIN")));
+        mvc.perform(as(anna, get("/api/users"))).andExpect(status().isOk());
+    }
+
+    // ---------- Fachliche Prüfungen ----------
 
     @Test
     void ungueltigeBuchungGibt400MitMeldung() throws Exception {
-        int e = createEmployee(unique("max") + "@example.com");
-        int p = createProject(unique("P"));
-        mvc.perform(post("/api/time-records").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"employeeId\":" + e + ",\"projectId\":" + p + ",\"date\":\"2026-12-15\","
-                                + "\"startTime\":\"08:00\",\"endTime\":\"09:00\",\"breakMinutes\":90}"))
+        mvc.perform(as(anna, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(anna.employeeId()).replace("\"breakMinutes\":60", "\"breakMinutes\":600")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", is("Pause ist länger als die Anwesenheit")));
     }
 
     @Test
-    void doppelteEmailGibt409() throws Exception {
-        String email = unique("max") + "@example.com";
-        createEmployee(email);
-        mvc.perform(post("/api/employees").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"A\",\"lastName\":\"B\",\"email\":\"" + email + "\"}"))
-                .andExpect(status().isConflict());
-    }
-
-    @Test
-    void mitarbeiterBearbeitenUndLoeschen() throws Exception {
-        String email = unique("max") + "@example.com";
-        int e = createEmployee(email);
-        mvc.perform(put("/api/employees/" + e).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"firstName\":\"Max\",\"lastName\":\"Muster\",\"email\":\"" + email + "\",\"position\":\"Teamleiter\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lastName", is("Muster")));
-        mvc.perform(delete("/api/employees/" + e)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/employees/" + e)).andExpect(status().isNotFound());
-    }
-
-    @Test
     void mitarbeiterMitBuchungenLoeschenGibt409() throws Exception {
-        int e = createEmployee(unique("max") + "@example.com");
-        int p = createProject(unique("P"));
-        mvc.perform(post("/api/time-records").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"employeeId\":" + e + ",\"projectId\":" + p + ",\"date\":\"2026-12-15\","
-                                + "\"startTime\":\"08:00\",\"endTime\":\"09:00\"}"))
-                .andExpect(status().isCreated());
-        mvc.perform(delete("/api/employees/" + e)).andExpect(status().isConflict());
+        book(anna, anna.employeeId());
+        mvc.perform(as(admin, delete("/api/employees/" + anna.employeeId()))).andExpect(status().isConflict());
     }
 }

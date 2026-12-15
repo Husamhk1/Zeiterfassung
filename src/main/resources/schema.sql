@@ -39,3 +39,21 @@ CREATE TABLE IF NOT EXISTS absences (
     end_date    TEXT    NOT NULL,
     CHECK (end_date >= start_date)
 );
+
+-- Benutzerkonten. Jedes Konto gehört zu genau einem Mitarbeiter.
+-- role: ADMIN = Zugriff auf alle Daten, EMPLOYEE = nur eigene Buchungen
+CREATE TABLE IF NOT EXISTS users (
+    user_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    email         TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL CHECK (role IN ('ADMIN', 'EMPLOYEE')),
+    employee_id   INTEGER NOT NULL UNIQUE REFERENCES employees (employee_id),
+    created_at    TEXT    NOT NULL
+);
+
+-- Anmelde-Tokens. Gespeichert wird nur ein SHA-256-Hash, nie das Token selbst.
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    token_hash TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    expires_at TEXT    NOT NULL
+);

@@ -5,7 +5,7 @@ import Notice from './Notice.jsx';
  * Wiederverwendbare Ansicht für Stammdaten (Mitarbeiter, Projekte):
  * Formular zum Anlegen/Bearbeiten und Tabelle mit Bearbeiten/Löschen.
  */
-export default function MasterDataView({ title, singular, api, fields, items, onChanged, describe }) {
+export default function MasterDataView({ title, singular, api, fields, items, onChanged, describe, readOnly }) {
   const empty = Object.fromEntries(fields.map((f) => [f.name, '']));
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState(null);
@@ -63,6 +63,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
       {error && <Notice type="error">{error}</Notice>}
       {info && <Notice type="success">{info}</Notice>}
 
+      {!readOnly && (
       <form className={editingId ? 'form inline-form editing' : 'form inline-form'} onSubmit={submit}>
         <h3>{editingId ? `${singular} bearbeiten` : `Neu: ${singular}`}</h3>
         <div className="grid-auto">
@@ -92,6 +93,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
           </button>
         </div>
       </form>
+      )}
 
       {items.length === 0 ? (
         <p className="empty">Noch keine Einträge.</p>
@@ -103,7 +105,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
                 {fields.map((f) => (
                   <th key={f.name}>{f.label}</th>
                 ))}
-                <th aria-label="Aktionen" />
+                {!readOnly && <th aria-label="Aktionen" />}
               </tr>
             </thead>
             <tbody>
@@ -114,6 +116,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
                       {item[f.name]}
                     </td>
                   ))}
+                  {!readOnly && (
                   <td className="actions">
                     {confirmDelete === item.id ? (
                       <>
@@ -139,6 +142,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
                       </>
                     )}
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>

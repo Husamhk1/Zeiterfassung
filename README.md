@@ -4,6 +4,8 @@ Web-Anwendung zur Arbeitszeiterfassung: **Spring Boot** (REST-API, Java 17) mit 
 und einer **React**-Oberfläche.
 
 Funktionen:
+- **Konten mit Rollen:** Jeder kann sich registrieren. **Admins** (mit Admin-Code) sehen und verwalten alle Daten,
+  **Mitarbeiter** sehen, buchen, ändern, löschen und exportieren nur ihre eigenen Zeiten
 - Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
   die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
@@ -48,13 +50,32 @@ npm run dev
 
 Dann im Browser öffnen: **http://localhost:5173** (Anfragen an `/api` werden automatisch an Port 8080 weitergeleitet).
 
+### Admin-Code festlegen (wichtig!)
+
+Wer sich mit dem Admin-Code registriert, bekommt Zugriff auf **alle** Daten. Ohne Code ist die Admin-Registrierung
+abgeschaltet. Den Code am besten nicht in eine Datei schreiben, sondern beim Start setzen:
+
+```bash
+# Linux/macOS
+ZEITERFASSUNG_ADMIN_CODE='ein-langer-geheimer-code' mvn spring-boot:run
+
+# Windows PowerShell
+$env:ZEITERFASSUNG_ADMIN_CODE = 'ein-langer-geheimer-code'; mvn spring-boot:run
+```
+
+Danach registriert sich der/die Vorgesetzte unter „Konto erstellen“, setzt den Haken
+„Ich bin Vorgesetzte/r“ und gibt den Code ein. Alle anderen registrieren sich ohne Code als Mitarbeiter.
+Weitere Admins kann ein Admin im Reiter **Benutzer** ernennen.
+
 ### Beispieldaten
 
 ```bash
 mvn spring-boot:run -Dspring-boot.run.arguments=--zeiterfassung.demo=true
 ```
 
-legt beim ersten Start zwei Mitarbeiter, zwei Projekte und drei Buchungen an (nur wenn die Datenbank leer ist).
+legt beim ersten Start zwei Mitarbeiter, zwei Projekte und drei Buchungen an (nur wenn die Datenbank leer ist),
+dazu zwei Demo-Konten: `max.mustermann@example.com` (Admin) und `erika.musterfrau@example.com` (Mitarbeiterin),
+beide mit dem Passwort `demo-passwort`. **Nur zum Ausprobieren – nicht im echten Betrieb verwenden.**
 
 ### Tests
 
@@ -69,6 +90,8 @@ In `src/main/resources/application.properties`:
 | Eigenschaft          | Standard                      | Bedeutung                          |
 |----------------------|-------------------------------|------------------------------------|
 | `zeiterfassung.db`   | `databank/zeiterfassung.db`   | Pfad zur SQLite-Datei              |
+| `zeiterfassung.admin-code` | *(leer)*                | Code für Admin-Registrierung       |
+| `zeiterfassung.login-hours` | `12`                   | Gültigkeit einer Anmeldung (Std.)  |
 | `zeiterfassung.demo` | `false`                       | Beispieldaten beim Start anlegen   |
 | `server.port`        | `8080`                        | Port des Webservers                |
 
@@ -78,7 +101,23 @@ oder über die Umgebungsvariable `ZEITERFASSUNG_DB`.
 ## REST-API
 
 Alle Antworten sind JSON. Fehler kommen als `{"message": "..."}` mit passendem Statuscode
-(400 ungültige Eingabe, 404 nicht gefunden, 409 Konflikt, z. B. doppelte E-Mail).
+(400 ungültige Eingabe, 401 nicht angemeldet, 403 keine Berechtigung, 404 nicht gefunden, 409 Konflikt).
+
+Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization: Bearer <token>`.
+
+| Methode | Pfad                         | Beschreibung                                               |
+|---------|------------------------------|------------------------------------------------------------|
+| POST    | `/api/auth/register`         | Konto erstellen (`firstName`, `lastName`, `email`, `password`, optional `adminCode`) → Token |
+| POST    | `/api/auth/login`            | Anmelden (`email`, `password`) → Token                     |
+| POST    | `/api/auth/logout`           | Abmelden (Token wird ungültig)                             |
+| GET     | `/api/auth/me`               | Angemeldeter Benutzer mit Rolle                            |
+| POST    | `/api/auth/password`         | Passwort ändern                                            |
+| GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
+| PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN"}` (nur Admin)               |
+| DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
+
+Rechte: Mitarbeiter sehen in `/api/employees` nur sich selbst und in `/api/time-records` nur eigene Buchungen.
+Projekte sehen alle, ändern dürfen nur Admins.
 
 | Methode | Pfad                         | Beschreibung                                               |
 |---------|------------------------------|------------------------------------------------------------|
@@ -115,7 +154,8 @@ Mitarbeiter und Projekte, die noch Buchungen haben, können nicht gelöscht werd
 ```
 src/main/java/timesheet/
 ├── ZeiterfassungApplication.java   Start, Konfiguration, Demo-Daten
-├── web/                            REST-Controller, JSON-Objekte, Fehlerbehandlung
+├── auth/                           Konten, Passwort-Hashing (PBKDF2), Anmeldung, Rollen
+├── web/                            REST-Controller, Anmelde-Prüfung, JSON-Objekte, Fehlerbehandlung
 ├── dao/                            Datenbankzugriff (JDBC)
 ├── model/                          Employee, Project, TimeRecord (mit Validierung)
 └── db/                             Verbindung + Schema (src/main/resources/schema.sql)
@@ -128,11 +168,16 @@ frontend/src/
 └── components/
     ├── TimeRecordForm.jsx          Formular Zeit buchen / bearbeiten
     ├── RecordsView.jsx             Buchungsliste mit Filter und Summen
-    └── MasterDataView.jsx          Mitarbeiter- und Projektverwaltung
+    ├── MasterDataView.jsx          Mitarbeiter- und Projektverwaltung
+    ├── AuthPage.jsx                Anmelden / Konto erstellen
+    ├── UsersView.jsx               Benutzerkonten und Rollen (Admin)
+    └── AccountView.jsx             Mein Konto, Passwort ändern
 ```
 
 ## Nächste Schritte
 
-- Anmeldung (Spring Security), damit jeder nur seine eigenen Zeiten bucht
+- E-Mail-Bestätigung bei der Registrierung und „Passwort vergessen“
+- Schutz gegen viele falsche Anmeldeversuche (Rate-Limit)
+- HTTPS beim Betrieb im Netzwerk (z. B. hinter einem Reverse-Proxy)
 - Abwesenheiten (Urlaub, Krankheit) erfassen – Tabelle `absences` ist vorbereitet
 - Export als CSV/PDF, Überstundenkonto, Wochenansicht
