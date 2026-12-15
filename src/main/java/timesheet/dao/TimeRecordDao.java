@@ -37,12 +37,7 @@ public class TimeRecordDao {
      * sonst gibt es eine verständliche Fehlermeldung.
      */
     public TimeRecord create(TimeRecord t) {
-        if (!employees.exists(t.getEmployeeId())) {
-            throw new DataAccessException("Mitarbeiter " + t.getEmployeeId() + " existiert nicht");
-        }
-        if (!projects.exists(t.getProjectId())) {
-            throw new DataAccessException("Projekt " + t.getProjectId() + " existiert nicht");
-        }
+        checkReferences(t);
         // Spaltenreihenfolge und Parameter-Indizes passen jetzt zusammen
         String sql = "INSERT INTO time_records (employee_id, project_id, start_time, end_time, break_minutes, comment) "
                 + "VALUES (?, ?, ?, ?, ?, ?)";
@@ -62,6 +57,75 @@ public class TimeRecordDao {
         }
     }
 
+    /** Ändert eine Zeitbuchung. Gibt {@code false} zurück, wenn es die ID nicht gibt. */
+    public boolean update(int id, TimeRecord t) {
+        checkReferences(t);
+        String sql = "UPDATE time_records SET employee_id = ?, project_id = ?, start_time = ?, end_time = ?, "
+                + "break_minutes = ?, comment = ? WHERE time_record_id = ?";
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, t.getEmployeeId());
+            ps.setInt(2, t.getProjectId());
+            ps.setString(3, t.getStart().format(DB_FORMAT));
+            ps.setString(4, t.getEnd().format(DB_FORMAT));
+            ps.setLong(5, t.getBreakTime().toMinutes());
+            ps.setString(6, t.getComment());
+            ps.setInt(7, id);
+            boolean found = ps.executeUpdate() == 1;
+            if (found) {
+                t.setId(id);
+            }
+            return found;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Zeitbuchung konnte nicht geändert werden", ex);
+        }
+    }
+
+    public boolean delete(int id) {
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM time_records WHERE time_record_id = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Zeitbuchung " + id + " konnte nicht gelöscht werden", ex);
+        }
+    }
+
+    /**
+     * Flexible Suche: jeder Filter ist optional ({@code null} = ohne Einschränkung).
+     * {@code from}/{@code to} beziehen sich auf den Starttag und sind inklusive.
+     */
+    public List<TimeRecord> find(Integer employeeId, Integer projectId, LocalDate from, LocalDate to) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM time_records WHERE 1 = 1");
+        List<Object> params = new ArrayList<>();
+        if (employeeId != null) {
+            sql.append(" AND employee_id = ?");
+            params.add(employeeId);
+        }
+        if (projectId != null) {
+            sql.append(" AND project_id = ?");
+            params.add(projectId);
+        }
+        if (from != null) {
+            sql.append(" AND start_time >= ?");
+            params.add(from.atStartOfDay().format(DB_FORMAT));
+        }
+        if (to != null) {
+            sql.append(" AND start_time < ?");
+            params.add(to.plusDays(1).atStartOfDay().format(DB_FORMAT));
+        }
+        sql.append(" ORDER BY start_time, time_record_id");
+        return query(sql.toString(), params.toArray());
+    }
+
+    private void checkReferences(TimeRecord t) {
+        if (!employees.exists(t.getEmployeeId())) {
+            throw new IllegalArgumentException("Mitarbeiter " + t.getEmployeeId() + " existiert nicht");
+        }
+        if (!projects.exists(t.getProjectId())) {
+            throw new IllegalArgumentException("Projekt " + t.getProjectId() + " existiert nicht");
+        }
+    }
+
     public Optional<TimeRecord> findById(int id) {
         List<TimeRecord> list = query("SELECT * FROM time_records WHERE time_record_id = ?", id);
         return list.stream().findFirst();
@@ -77,9 +141,7 @@ public class TimeRecordDao {
 
     /** Buchungen eines Mitarbeiters, die im Zeitraum [from, to] (jeweils inklusive) beginnen. */
     public List<TimeRecord> findByEmployeeBetween(int employeeId, LocalDate from, LocalDate to) {
-        return query("SELECT * FROM time_records WHERE employee_id = ? AND start_time >= ? AND start_time < ? "
-                        + "ORDER BY start_time",
-                employeeId, from.atStartOfDay().format(DB_FORMAT), to.plusDays(1).atStartOfDay().format(DB_FORMAT));
+        return find(employeeId, null, from, to);
     }
 
     /** Summe der Netto-Arbeitszeit eines Mitarbeiters im Zeitraum. */

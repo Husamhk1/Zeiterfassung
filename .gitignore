@@ -4,3 +4,6 @@
 # Die Struktur steht in src/main/resources/schema.sql und wird beim Start angelegt.
 databank/zeiterfassung.db
 *.db-journal
+
+# Gebaute React-Oberfläche (entsteht mit `npm run build` im Ordner frontend)
+src/main/resources/static/

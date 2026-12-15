@@ -64,6 +64,37 @@ public class ProjectDao {
         }
     }
 
+    /** Ändert ein Projekt. Gibt {@code false} zurück, wenn es die ID nicht gibt. */
+    public boolean update(int id, Project p) {
+        String sql = "UPDATE projects SET project_number = ?, project_name = ?, description = ? WHERE project_id = ?";
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, p.getProjectNumber());
+            ps.setString(2, p.getProjectName());
+            ps.setString(3, p.getDescription());
+            ps.setInt(4, id);
+            boolean found = ps.executeUpdate() == 1;
+            if (found) {
+                p.setId(id);
+            }
+            return found;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Projekt konnte nicht geändert werden (Nummer schon vorhanden?): "
+                    + p.getProjectNumber(), ex);
+        }
+    }
+
+    /** Löscht ein Projekt. Hat es noch Zeitbuchungen, wird das Löschen abgelehnt. */
+    public boolean delete(int id) {
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement("DELETE FROM projects WHERE project_id = ?")) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Projekt " + id
+                    + " kann nicht gelöscht werden, weil noch Zeitbuchungen vorhanden sind", ex);
+        }
+    }
+
     public boolean exists(int id) {
         return findById(id).isPresent();
     }
