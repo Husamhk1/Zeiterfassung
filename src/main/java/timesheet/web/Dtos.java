@@ -3,6 +3,7 @@ package timesheet.web;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import timesheet.model.Employee;
 import timesheet.model.Project;
 import timesheet.model.TimeRecord;
@@ -29,10 +30,20 @@ public final class Dtos {
         }
     }
 
-    public record ProjectDto(Integer id, String projectNumber, String projectName, String description) {
+    /**
+     * Projekt. {@code memberIds}: zugeordnete Mitarbeiter (nur für Admins, leer = für alle offen).
+     * {@code bookable}: darf der angemeldete Benutzer auf das Projekt buchen?
+     */
+    public record ProjectDto(Integer id, String projectNumber, String projectName, String description,
+                             List<Integer> memberIds, Boolean bookable) {
 
         public static ProjectDto from(Project p) {
-            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(), p.getDescription());
+            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(), p.getDescription(), null, true);
+        }
+
+        public static ProjectDto from(Project p, List<Integer> memberIds, boolean bookable) {
+            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(), p.getDescription(),
+                    memberIds, bookable);
         }
 
         public Project toModel() {
@@ -70,6 +81,10 @@ public final class Dtos {
     }
 
     public record ErrorDto(String message) {
+    }
+
+    /** Neue Zuordnung eines Projekts; leere Liste = Projekt für alle offen. */
+    public record MembersRequest(List<Integer> employeeIds) {
     }
 
     static LocalDate parseDate(String value) {

@@ -1,6 +1,7 @@
 package timesheet.web;
 
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,46 +15,91 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.User;
+import timesheet.dao.EmployeeDao;
 import timesheet.dao.ProjectDao;
 import timesheet.model.Project;
+import timesheet.web.Dtos.MembersRequest;
 import timesheet.web.Dtos.ProjectDto;
 
-/** Projekte sehen alle angemeldeten Benutzer, ändern dürfen nur Admins. */
+/**
+ * Projekte. Admins sehen alle Projekte inkl. Zuordnung und dürfen sie ändern.
+ * Mitarbeiter sehen offene und ihnen zugeordnete Projekte (plus Projekte mit eigenen alten Buchungen).
+ */
 @RestController
 @RequestMapping("/api/projects")
 public class ProjectController {
 
     private final ProjectDao projects;
+    private final EmployeeDao employees;
 
-    public ProjectController(ProjectDao projects) {
+    public ProjectController(ProjectDao projects, EmployeeDao employees) {
         this.projects = projects;
+        this.employees = employees;
     }
 
     @GetMapping
-    public List<ProjectDto> list() {
-        return projects.findAll().stream().map(ProjectDto::from).toList();
+    public List<ProjectDto> list(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me) {
+        if (me.isAdmin()) {
+            Map<Integer, List<Integer>> members = projects.findAllMemberIds();
+            return projects.findAll().stream()
+                    .map(p -> ProjectDto.from(p, members.getOrDefault(p.getId(), List.of()), true))
+                    .toList();
+        }
+        return projects.findVisibleFor(me.employeeId()).stream()
+                .map(v -> ProjectDto.from(v.project(), null, v.bookable()))
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public ProjectDto get(@PathVariable int id) {
-        return projects.findById(id).map(ProjectDto::from).orElseThrow(() -> notFound(id));
+    public ProjectDto get(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
+        if (me.isAdmin()) {
+            Project p = projects.findById(id).orElseThrow(() -> notFound(id));
+            return ProjectDto.from(p, projects.findMemberIds(id), true);
+        }
+        return projects.findVisibleFor(me.employeeId()).stream()
+                .filter(v -> v.project().getId() == id)
+                .findFirst()
+                .map(v -> ProjectDto.from(v.project(), null, v.bookable()))
+                .orElseThrow(() -> notFound(id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectDto create(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @RequestBody ProjectDto dto) {
         ForbiddenException.requireAdmin(me);
-        return ProjectDto.from(projects.create(dto.toModel()));
+        Project p = projects.create(dto.toModel());
+        return ProjectDto.from(p, List.of(), true);
     }
 
     @PutMapping("/{id}")
-    public ProjectDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id, @RequestBody ProjectDto dto) {
+    public ProjectDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id,
+                             @RequestBody ProjectDto dto) {
         ForbiddenException.requireAdmin(me);
         Project p = dto.toModel();
         if (!projects.update(id, p)) {
             throw notFound(id);
         }
-        return ProjectDto.from(p);
+        return ProjectDto.from(p, projects.findMemberIds(id), true);
+    }
+
+    /**
+     * Legt fest, welche Mitarbeiter auf das Projekt buchen dürfen.
+     * Body: {@code {"employeeIds": [1, 4]}} – leere Liste = Projekt für alle offen.
+     * Vorhandene Buchungen bleiben immer erhalten.
+     */
+    @PutMapping("/{id}/members")
+    public ProjectDto setMembers(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id,
+                                 @RequestBody MembersRequest req) {
+        ForbiddenException.requireAdmin(me);
+        Project p = projects.findById(id).orElseThrow(() -> notFound(id));
+        List<Integer> ids = req == null || req.employeeIds() == null ? List.of() : req.employeeIds();
+        for (Integer employeeId : ids) {
+            if (employeeId == null || !employees.exists(employeeId)) {
+                throw new IllegalArgumentException("Mitarbeiter " + employeeId + " existiert nicht");
+            }
+        }
+        projects.setMembers(id, ids);
+        return ProjectDto.from(p, projects.findMemberIds(id), true);
     }
 
     @DeleteMapping("/{id}")

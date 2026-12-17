@@ -4,6 +4,7 @@ import TimeRecordForm from './components/TimeRecordForm.jsx';
 import RecordsView from './components/RecordsView.jsx';
 import MasterDataView from './components/MasterDataView.jsx';
 import UsersView from './components/UsersView.jsx';
+import ProjectsView from './components/ProjectsView.jsx';
 import AccountView from './components/AccountView.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import Notice from './components/Notice.jsx';
@@ -13,12 +14,6 @@ const EMPLOYEE_FIELDS = [
   { name: 'lastName', label: 'Nachname', required: true },
   { name: 'email', label: 'E-Mail', type: 'email', required: true },
   { name: 'position', label: 'Position' },
-];
-
-const PROJECT_FIELDS = [
-  { name: 'projectNumber', label: 'Projektnummer', required: true },
-  { name: 'projectName', label: 'Projektname', required: true },
-  { name: 'description', label: 'Beschreibung', wide: true },
 ];
 
 function tabsFor(isAdmin) {
@@ -105,7 +100,8 @@ export default function App() {
   }
 
   const tabs = tabsFor(isAdmin);
-  const missingProjects = projects.length === 0;
+  // Projekte, auf die der Benutzer buchen darf (für Admins alle)
+  const missingProjects = !projects.some((p) => p.bookable !== false);
   const myName = me.employee ? `${me.employee.firstName} ${me.employee.lastName}` : me.email;
 
   return (
@@ -146,7 +142,11 @@ export default function App() {
             <h2>Arbeitszeit buchen</h2>
             {missingProjects ? (
               <div className="empty">
-                <p>Es gibt noch keine Projekte, auf die du Zeit buchen kannst.</p>
+                <p>
+                  {isAdmin
+                    ? 'Es gibt noch keine Projekte, auf die du Zeit buchen kannst.'
+                    : 'Dir ist noch kein Projekt zugeordnet, auf das du Zeit buchen kannst.'}
+                </p>
                 {isAdmin ? (
                   <button className="btn" onClick={() => setTab('projects')}>Projekt anlegen</button>
                 ) : (
@@ -188,16 +188,7 @@ export default function App() {
         )}
 
         {tab === 'projects' && (
-          <MasterDataView
-            title="Projekte"
-            singular="Projekt"
-            api={projectsApi}
-            fields={PROJECT_FIELDS}
-            items={projects}
-            onChanged={reloadMasterData}
-            describe={(p) => `${p.projectNumber} – ${p.projectName}`}
-            readOnly={!isAdmin}
-          />
+          <ProjectsView isAdmin={isAdmin} projects={projects} employees={employees} onChanged={reloadMasterData} />
         )}
 
         {tab === 'users' && isAdmin && <UsersView me={me} employees={employees} />}

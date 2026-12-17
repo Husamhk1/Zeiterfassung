@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.User;
+import timesheet.dao.ProjectDao;
 import timesheet.dao.TimeRecordDao;
 import timesheet.model.TimeRecord;
 import timesheet.web.Dtos.TimeRecordDto;
@@ -29,9 +30,11 @@ import timesheet.web.Dtos.TimeRecordDto;
 public class TimeRecordController {
 
     private final TimeRecordDao records;
+    private final ProjectDao projects;
 
-    public TimeRecordController(TimeRecordDao records) {
+    public TimeRecordController(TimeRecordDao records, ProjectDao projects) {
         this.records = records;
+        this.projects = projects;
     }
 
     /**
@@ -66,15 +69,21 @@ public class TimeRecordController {
                                 @RequestBody TimeRecordDto dto) {
         TimeRecord t = dto.toModel();
         requireOwnEmployee(me, t.getEmployeeId());
+        requireProjectOpen(me, t.getProjectId());
         return TimeRecordDto.from(records.create(t));
     }
 
     @PutMapping("/{id}")
     public TimeRecordDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me,
                                 @PathVariable int id, @RequestBody TimeRecordDto dto) {
-        loadOwn(me, id);
+        TimeRecord old = loadOwn(me, id);
         TimeRecord t = dto.toModel();
         requireOwnEmployee(me, t.getEmployeeId()); // verhindert das "Verschieben" zu einem anderen Mitarbeiter
+        // Alte Buchungen auf einem Projekt, dem man nicht mehr zugeordnet ist, dürfen weiter korrigiert werden –
+        // nur ein Wechsel auf ein fremdes Projekt ist nicht erlaubt.
+        if (t.getProjectId() != old.getProjectId()) {
+            requireProjectOpen(me, t.getProjectId());
+        }
         if (!records.update(id, t)) {
             throw notFound(id);
         }
@@ -103,6 +112,13 @@ public class TimeRecordController {
     private static void requireOwnEmployee(User me, int employeeId) {
         if (!me.isAdmin() && employeeId != me.employeeId()) {
             throw new ForbiddenException("Du kannst nur für dich selbst Zeit buchen");
+        }
+    }
+
+    /** Mitarbeiter dürfen nur auf offene oder ihnen zugeordnete Projekte buchen (Admins auf alle). */
+    private void requireProjectOpen(User me, int projectId) {
+        if (!me.isAdmin() && projects.exists(projectId) && !projects.isOpenFor(projectId, me.employeeId())) {
+            throw new ForbiddenException("Du bist diesem Projekt nicht zugeordnet");
         }
     }
 
