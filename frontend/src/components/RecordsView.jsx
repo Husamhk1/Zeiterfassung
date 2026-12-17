@@ -4,6 +4,7 @@ import { currentMonth, formatDate, formatMinutes, monthRange } from '../format.j
 import TimeRecordForm from './TimeRecordForm.jsx';
 import Notice from './Notice.jsx';
 import { exportExcel, exportPdf } from '../export.js';
+import { Pencil, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 
 /** Liste der Buchungen mit Filter, Summen, Bearbeiten und Löschen. */
 export default function RecordsView({ employees, projects, isAdmin }) {
@@ -147,11 +148,11 @@ export default function RecordsView({ employees, projects, isAdmin }) {
         <div className="export">
           <span className="stat-label">Exportieren</span>
           <div className="row-actions">
-            <button className="btn small" disabled={records.length === 0 || exporting} onClick={() => runExport('excel')}>
-              {exporting === 'excel' ? 'Erstelle …' : 'Excel'}
+            <button className="btn small with-icon" disabled={records.length === 0 || exporting} onClick={() => runExport('excel')}>
+              <FileSpreadsheet size={15} /> {exporting === 'excel' ? 'Erstelle …' : 'Excel'}
             </button>
-            <button className="btn small" disabled={records.length === 0 || exporting} onClick={() => runExport('pdf')}>
-              {exporting === 'pdf' ? 'Erstelle …' : 'PDF'}
+            <button className="btn small with-icon" disabled={records.length === 0 || exporting} onClick={() => runExport('pdf')}>
+              <FileText size={15} /> {exporting === 'pdf' ? 'Erstelle …' : 'PDF'}
             </button>
           </div>
         </div>
@@ -171,7 +172,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
         <p className="empty">Keine Buchungen für diese Auswahl.</p>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="records-table">
             <thead>
               <tr>
                 <th>Datum</th>
@@ -187,16 +188,16 @@ export default function RecordsView({ employees, projects, isAdmin }) {
             <tbody>
               {records.map((r) => (
                 <tr key={r.id} className={editing?.id === r.id ? 'selected' : ''}>
-                  <td className="nowrap">{formatDate(r.date)}</td>
-                  {isAdmin && <td>{employeeName(r.employeeId)}</td>}
-                  <td>{projectName(r.projectId)}</td>
-                  <td className="nowrap">
+                  <td className="nowrap cell-date" data-label="Datum">{formatDate(r.date)}</td>
+                  {isAdmin && <td className="nowrap" data-label="Mitarbeiter">{employeeName(r.employeeId)}</td>}
+                  <td className="project-cell" data-label="Projekt">{projectName(r.projectId)}</td>
+                  <td className="nowrap" data-label="Zeit">
                     {r.startTime} – {r.endTime}
                     {r.endsNextDay && <span className="badge" title="Endet am Folgetag">+1</span>}
                   </td>
-                  <td className="num">{r.breakMinutes} min</td>
-                  <td className="num strong">{formatMinutes(r.workMinutes)}</td>
-                  <td className="muted">{r.comment}</td>
+                  <td className="num" data-label="Pause">{r.breakMinutes} min</td>
+                  <td className="num strong cell-hours" data-label="Arbeitszeit">{formatMinutes(r.workMinutes)}</td>
+                  <td className="muted cell-comment" data-label="Kommentar">{r.comment}</td>
                   <td className="actions">
                     {confirmDelete === r.id ? (
                       <>
@@ -206,16 +207,19 @@ export default function RecordsView({ employees, projects, isAdmin }) {
                     ) : (
                       <>
                         <button
-                          className="btn small ghost"
+                          className="icon-action"
+                          title="Bearbeiten"
+                          aria-label="Bearbeiten"
                           onClick={() => {
                             setInfo(null);
                             setEditing(r);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                         >
-                          Bearbeiten
+                          <Pencil size={16} />
                         </button>
-                        <button className="btn small ghost danger-text" onClick={() => setConfirmDelete(r.id)}>
-                          Löschen
+                        <button className="icon-action danger" title="Löschen" aria-label="Löschen" onClick={() => setConfirmDelete(r.id)}>
+                          <Trash2 size={16} />
                         </button>
                       </>
                     )}

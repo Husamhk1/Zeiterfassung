@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Notice from './Notice.jsx';
+import { Pencil, Trash2 } from 'lucide-react';
 
 /**
  * Wiederverwendbare Ansicht für Stammdaten (Mitarbeiter, Projekte):
@@ -142,7 +143,9 @@ export default function MasterDataView({
                       <>
                         {extraActions?.(item)}
                         <button
-                          className="btn small ghost"
+                          className="icon-action"
+                          title="Bearbeiten"
+                          aria-label="Bearbeiten"
                           onClick={() => {
                             setEditingId(item.id);
                             setForm(Object.fromEntries(fields.map((f) => [f.name, item[f.name] ?? ''])));
@@ -150,10 +153,10 @@ export default function MasterDataView({
                             setInfo(null);
                           }}
                         >
-                          Bearbeiten
+                          <Pencil size={16} />
                         </button>
-                        <button className="btn small ghost danger-text" onClick={() => setConfirmDelete(item.id)}>
-                          Löschen
+                        <button className="icon-action danger" title="Löschen" aria-label="Löschen" onClick={() => setConfirmDelete(item.id)}>
+                          <Trash2 size={16} />
                         </button>
                       </>
                     )}

@@ -8,6 +8,9 @@ import ProjectsView from './components/ProjectsView.jsx';
 import AccountView from './components/AccountView.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import Notice from './components/Notice.jsx';
+import BrandMark from './components/BrandMark.jsx';
+import { Clock, ListChecks, Users, FolderKanban, ShieldCheck, UserCircle, LogOut } from 'lucide-react';
+import { BRAND } from './brand.js';
 
 const EMPLOYEE_FIELDS = [
   { name: 'firstName', label: 'Vorname', required: true },
@@ -18,13 +21,29 @@ const EMPLOYEE_FIELDS = [
 
 function tabsFor(isAdmin) {
   return [
-    { id: 'book', label: 'Zeit buchen' },
-    { id: 'records', label: isAdmin ? 'Buchungen' : 'Meine Buchungen' },
-    ...(isAdmin ? [{ id: 'employees', label: 'Mitarbeiter' }] : []),
-    { id: 'projects', label: 'Projekte' },
-    ...(isAdmin ? [{ id: 'users', label: 'Benutzer' }] : []),
-    { id: 'account', label: 'Mein Konto' },
+    { id: 'book', label: 'Zeit buchen', short: 'Buchen', icon: Clock },
+    { id: 'records', label: isAdmin ? 'Buchungen' : 'Meine Buchungen', short: 'Buchungen', icon: ListChecks },
+    ...(isAdmin ? [{ id: 'employees', label: 'Mitarbeiter', short: 'Team', icon: Users }] : []),
+    { id: 'projects', label: 'Projekte', short: 'Projekte', icon: FolderKanban },
+    ...(isAdmin ? [{ id: 'users', label: 'Benutzer & Rechte', short: 'Rechte', icon: ShieldCheck }] : []),
+    { id: 'account', label: 'Mein Konto', short: 'Konto', icon: UserCircle },
   ];
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 11) return 'Guten Morgen';
+  if (h < 18) return 'Guten Tag';
+  return 'Guten Abend';
+}
+
+function initials(name) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('');
 }
 
 export default function App() {
@@ -83,7 +102,11 @@ export default function App() {
   }
 
   if (checking) {
-    return <div className="auth-page"><p className="muted">Lade …</p></div>;
+    return (
+      <div className="loading-screen">
+        <BrandMark size={44} />
+      </div>
+    );
   }
 
   if (!me) {
@@ -104,35 +127,64 @@ export default function App() {
   const missingProjects = !projects.some((p) => p.bookable !== false);
   const myName = me.employee ? `${me.employee.firstName} ${me.employee.lastName}` : me.email;
 
+  const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const selectTab = (id) => {
+    setTab(id);
+    setSaved(null);
+  };
+
   return (
-    <div className="app">
-      <header className="app-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">◷</span>
-          <h1>Zeiterfassung</h1>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <BrandMark size={38} inverted />
         </div>
-        <nav className="tabs" role="tablist">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              className={tab === t.id ? 'tab active' : 'tab'}
-              onClick={() => {
-                setTab(t.id);
-                setSaved(null);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
+        <nav className="side-nav" aria-label="Hauptnavigation">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                className={tab === t.id ? 'side-link active' : 'side-link'}
+                aria-current={tab === t.id ? 'page' : undefined}
+                onClick={() => selectTab(t.id)}
+              >
+                <Icon size={18} strokeWidth={2} aria-hidden="true" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </nav>
-        <div className="user-box">
-          <span className="user-name">{myName}</span>
-          <span className={isAdmin ? 'role-badge admin' : 'role-badge'}>{isAdmin ? 'Admin' : 'Mitarbeiter'}</span>
-          <button className="btn small ghost" onClick={logout}>Abmelden</button>
+        <div className="side-user">
+          <span className="avatar" aria-hidden="true">{initials(myName)}</span>
+          <div className="side-user-text">
+            <span className="side-user-name">{myName}</span>
+            <span className="side-user-role">{isAdmin ? 'Admin' : 'Mitarbeiter'}</span>
+          </div>
+          <button className="icon-btn" onClick={logout} title="Abmelden" aria-label="Abmelden">
+            <LogOut size={18} />
+          </button>
         </div>
+      </aside>
+
+      {/* Kopfzeile nur auf dem Handy */}
+      <header className="mobile-header">
+        <BrandMark size={30} />
+        <button className="icon-btn dark" onClick={logout} aria-label="Abmelden">
+          <LogOut size={20} />
+        </button>
       </header>
+
+      <div className="main">
+        <div className="topbar">
+          <div>
+            <p className="topbar-greeting">
+              {greeting()}, {me.employee?.firstName || myName}
+            </p>
+            <p className="topbar-date">{today}</p>
+          </div>
+          <span className={isAdmin ? 'role-badge admin' : 'role-badge'}>{isAdmin ? 'Admin' : 'Mitarbeiter'}</span>
+        </div>
 
       <main className="content">
         {loadError && <Notice type="error">{loadError}</Notice>}
@@ -195,6 +247,28 @@ export default function App() {
 
         {tab === 'account' && <AccountView me={me} />}
       </main>
+        <footer className="app-footer">
+          {BRAND.company} · {BRAND.product}
+        </footer>
+      </div>
+
+      {/* Navigation unten auf dem Handy */}
+      <nav className="bottom-nav" aria-label="Navigation">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              className={tab === t.id ? 'bottom-link active' : 'bottom-link'}
+              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => selectTab(t.id)}
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span>{t.short}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
