@@ -85,6 +85,22 @@ beide mit dem Passwort `demo-passwort`. **Nur zum Ausprobieren – nicht im echt
 mvn test
 ```
 
+## Logo, Firmenname und Farben anpassen
+
+Das Design ist auf „Muster Firma“ in Dunkelblau eingestellt. So tauschst du es gegen dein Firmen-Branding:
+
+| Was                | Wo                                                                 |
+|--------------------|--------------------------------------------------------------------|
+| Logo               | `frontend/public/logo.svg` ersetzen (SVG oder PNG, quadratisch)    |
+| Browser-Symbol     | `frontend/public/favicon.svg` ersetzen                             |
+| Firmen-/App-Name   | `frontend/src/brand.js` (`company`, `product`, `tagline`)          |
+| Farben Oberfläche  | `frontend/src/styles.css`, Variablen ganz oben (`--brand`, `--accent` …) |
+| Farben PDF/Excel   | `frontend/src/brand.js` (`colors`)                                 |
+| Seitentitel        | `frontend/index.html` (`<title>`)                                  |
+
+Danach `npm run build` im Ordner `frontend` ausführen. Logo und Name erscheinen in der Seitenleiste,
+auf der Anmeldeseite, im Browser-Tab und im Kopf der PDF-Exporte.
+
 ## Konfiguration
 
 In `src/main/resources/application.properties`:

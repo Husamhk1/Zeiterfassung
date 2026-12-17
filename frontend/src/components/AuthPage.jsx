@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { authApi } from '../api.js';
 import Notice from './Notice.jsx';
+import BrandMark from './BrandMark.jsx';
+import { BRAND } from '../brand.js';
+import { Clock, FileSpreadsheet, ShieldCheck } from 'lucide-react';
 
 const MIN_PASSWORD = 8;
 
@@ -53,12 +56,35 @@ export default function AuthPage({ onLoggedIn, message }) {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="brand auth-brand">
-          <span className="brand-mark" aria-hidden="true">◷</span>
-          <h1>Zeiterfassung</h1>
+    <div className="auth-split">
+      <section className="auth-hero" aria-hidden="true">
+        <BrandMark size={52} inverted large />
+        <div className="auth-hero-body">
+          <h2>{BRAND.tagline}</h2>
+          <ul className="auth-features">
+            <li>
+              <Clock size={18} /> Arbeitszeit in Sekunden buchen – auch am Handy
+            </li>
+            <li>
+              <FileSpreadsheet size={18} /> Monatsnachweise als Excel und PDF
+            </li>
+            <li>
+              <ShieldCheck size={18} /> Jeder sieht nur seine eigenen Daten
+            </li>
+          </ul>
         </div>
+        <p className="auth-hero-foot">© {new Date().getFullYear()} {BRAND.company}</p>
+      </section>
+
+      <div className="auth-panel">
+      <div className="auth-card">
+        <div className="auth-mobile-brand">
+          <BrandMark size={40} />
+        </div>
+        <h1 className="auth-title">{mode === 'login' ? 'Willkommen zurück' : 'Konto erstellen'}</h1>
+        <p className="auth-subtitle">
+          {mode === 'login' ? 'Melde dich mit deiner E-Mail-Adresse an.' : 'Registriere dich in wenigen Sekunden.'}
+        </p>
 
         <div className="segmented" role="tablist">
           <button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => switchMode('login')}>
@@ -124,6 +150,7 @@ export default function AuthPage({ onLoggedIn, message }) {
             {busy ? 'Bitte warten …' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

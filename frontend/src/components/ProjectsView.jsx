@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { projectsApi } from '../api.js';
 import MasterDataView from './MasterDataView.jsx';
 import Notice from './Notice.jsx';
+import { UserPlus } from 'lucide-react';
 
 const PROJECT_FIELDS = [
   { name: 'projectNumber', label: 'Projektnummer', required: true },
@@ -61,8 +62,8 @@ export default function ProjectsView({ isAdmin, projects, employees, onChanged }
         },
       ]}
       extraActions={(p) => (
-        <button className="btn small ghost" onClick={() => setAssigning(p)}>
-          Zuordnen
+        <button className="btn small ghost with-icon" onClick={() => setAssigning(p)}>
+          <UserPlus size={15} /> Zuordnen
         </button>
       )}
       panel={

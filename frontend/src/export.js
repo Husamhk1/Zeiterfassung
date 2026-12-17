@@ -2,6 +2,7 @@
 // Die Bibliotheken werden erst beim Klick geladen, damit die App schnell startet.
 
 import { formatDate, formatMinutes } from './format.js';
+import { BRAND, logoAsPng } from './brand.js';
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
@@ -48,7 +49,8 @@ export async function exportExcel(records, names, filter) {
   const { title, file } = describe(filter);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Zeiterfassung';
+  wb.creator = `${BRAND.company} – ${BRAND.product}`;
+  wb.company = BRAND.company;
   wb.created = new Date();
   const ws = wb.addWorksheet('Buchungen', {
     pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
@@ -68,8 +70,8 @@ export async function exportExcel(records, names, filter) {
   ];
 
   ws.mergeCells('A1:I1');
-  ws.getCell('A1').value = title;
-  ws.getCell('A1').font = { size: 14, bold: true };
+  ws.getCell('A1').value = `${BRAND.company} · ${title}`;
+  ws.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FF16325C' } };
   ws.mergeCells('A2:I2');
   ws.getCell('A2').value = `Erstellt am ${new Date().toLocaleDateString('de-DE')} · ${records.length} Buchungen`;
   ws.getCell('A2').font = { color: { argb: 'FF666666' } };
@@ -78,7 +80,7 @@ export async function exportExcel(records, names, filter) {
   header.values = ['Datum', 'Mitarbeiter', 'Projekt', 'Beginn', 'Ende', 'Pause (Min.)', 'Arbeitszeit', 'Stunden', 'Kommentar'];
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   header.eachCell((c) => {
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F6F5C' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16325C' } };
     c.alignment = { vertical: 'middle' };
   });
 
@@ -147,13 +149,33 @@ export async function exportPdf(records, names, filter) {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const { title, file } = describe(filter);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const accent = [31, 111, 92];
+  const accent = BRAND.colors.primary;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
+  // Briefkopf: Logo, Firmenname, blaue Linie
+  const logo = await logoAsPng();
+  let textX = 14;
+  if (logo) {
+    doc.addImage(logo, 'PNG', 14, 9, 13, 13);
+    textX = 30;
+  }
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text(title, 14, 18);
+  doc.setFontSize(12);
+  doc.setTextColor(...accent);
+  doc.text(BRAND.company, textX, 14.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(100);
+  doc.text(BRAND.product, textX, 19.5);
+  doc.setDrawColor(...accent);
+  doc.setLineWidth(0.6);
+  doc.line(14, 25, pageWidth - 14, 25);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(20);
+  doc.text(title, 14, 34);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(100);
@@ -163,13 +185,13 @@ export async function exportPdf(records, names, filter) {
     `Zeitraum: ${monthLabel(filter.month)}`,
     `Erstellt am ${new Date().toLocaleDateString('de-DE')}`,
   ].join('   ·   ');
-  doc.text(filterInfo, 14, 24);
+  doc.text(filterInfo, 14, 40);
   doc.setTextColor(0);
 
   const total = records.reduce((s, r) => s + r.workMinutes, 0);
 
   autoTable(doc, {
-    startY: 30,
+    startY: 45,
     head: [['Datum', 'Mitarbeiter', 'Projekt', 'Beginn', 'Ende', { content: 'Pause', styles: { halign: 'right' } }, { content: 'Arbeitszeit', styles: { halign: 'right' } }, 'Kommentar']],
     body: records.map((r) => [
       formatDate(r.date),
@@ -186,7 +208,7 @@ export async function exportPdf(records, names, filter) {
     theme: 'striped',
     styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 1.6, bottom: 1.6, left: 2, right: 2 } },
     headStyles: { fillColor: accent, textColor: 255 },
-    footStyles: { fillColor: [227, 240, 236], textColor: 20, fontStyle: 'bold' },
+    footStyles: { fillColor: BRAND.colors.soft, textColor: 20, fontStyle: 'bold' },
     columnStyles: {
       0: { cellWidth: 28 },
       3: { cellWidth: 16 },
@@ -242,7 +264,7 @@ export async function exportPdf(records, names, filter) {
     doc.setFontSize(8);
     doc.setTextColor(130);
     doc.text(`Seite ${i} von ${pages}`, pageWidth - 14, pageHeight - 8, { align: 'right' });
-    doc.text('Zeiterfassung', 14, pageHeight - 8);
+    doc.text(`${BRAND.company} · ${BRAND.product}`, 14, pageHeight - 8);
   }
 
   download(doc.output('blob'), `${file}.pdf`);
