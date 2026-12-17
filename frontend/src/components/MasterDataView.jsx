@@ -4,8 +4,14 @@ import Notice from './Notice.jsx';
 /**
  * Wiederverwendbare Ansicht für Stammdaten (Mitarbeiter, Projekte):
  * Formular zum Anlegen/Bearbeiten und Tabelle mit Bearbeiten/Löschen.
+ *
+ * Optional: `extraColumns` = [{ label, render(item) }] für zusätzliche Spalten,
+ * `extraActions(item)` für zusätzliche Buttons je Zeile, `panel` wird über der Tabelle angezeigt.
  */
-export default function MasterDataView({ title, singular, api, fields, items, onChanged, describe, readOnly }) {
+export default function MasterDataView({
+  title, singular, api, fields, items, onChanged, describe, readOnly,
+  extraColumns = [], extraActions, panel, intro,
+}) {
   const empty = Object.fromEntries(fields.map((f) => [f.name, '']));
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState(null);
@@ -59,6 +65,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
   return (
     <section className="card">
       <h2>{title}</h2>
+      {intro}
 
       {error && <Notice type="error">{error}</Notice>}
       {info && <Notice type="success">{info}</Notice>}
@@ -95,6 +102,8 @@ export default function MasterDataView({ title, singular, api, fields, items, on
       </form>
       )}
 
+      {panel}
+
       {items.length === 0 ? (
         <p className="empty">Noch keine Einträge.</p>
       ) : (
@@ -104,6 +113,9 @@ export default function MasterDataView({ title, singular, api, fields, items, on
               <tr>
                 {fields.map((f) => (
                   <th key={f.name}>{f.label}</th>
+                ))}
+                {extraColumns.map((c) => (
+                  <th key={c.label}>{c.label}</th>
                 ))}
                 {!readOnly && <th aria-label="Aktionen" />}
               </tr>
@@ -116,6 +128,9 @@ export default function MasterDataView({ title, singular, api, fields, items, on
                       {item[f.name]}
                     </td>
                   ))}
+                  {extraColumns.map((c) => (
+                    <td key={c.label}>{c.render(item)}</td>
+                  ))}
                   {!readOnly && (
                   <td className="actions">
                     {confirmDelete === item.id ? (
@@ -125,6 +140,7 @@ export default function MasterDataView({ title, singular, api, fields, items, on
                       </>
                     ) : (
                       <>
+                        {extraActions?.(item)}
                         <button
                           className="btn small ghost"
                           onClick={() => {

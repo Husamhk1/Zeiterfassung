@@ -57,3 +57,12 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
     user_id    INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     expires_at TEXT    NOT NULL
 );
+
+-- Zuordnung Projekt ↔ Mitarbeiter.
+-- Hat ein Projekt KEINE Einträge hier, ist es für alle Mitarbeiter offen.
+-- Hat es Einträge, dürfen nur diese Mitarbeiter (und Admins) darauf buchen.
+CREATE TABLE IF NOT EXISTS project_members (
+    project_id  INTEGER NOT NULL REFERENCES projects (project_id) ON DELETE CASCADE,
+    employee_id INTEGER NOT NULL REFERENCES employees (employee_id) ON DELETE CASCADE,
+    PRIMARY KEY (project_id, employee_id)
+);

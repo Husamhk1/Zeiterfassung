@@ -200,3 +200,11 @@ select.compact { min-height: 32px; padding: 4px 8px; width: auto; }
   .user-box { margin-left: 0; width: 100%; padding: 4px 4px 8px; }
   .user-box .btn { margin-left: auto; }
 }
+
+/* ---------- Projekt-Zuordnung ---------- */
+.badge-open { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: #eef0ec; color: var(--muted); }
+.members-panel .hint { margin-top: 0; }
+.members-search { margin-bottom: 10px; max-width: 320px; }
+.members-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; max-height: 280px; overflow-y: auto; padding: 4px 0 12px; }
+.checkbox.member { font-weight: 400; }
+.small { font-size: 12px; }

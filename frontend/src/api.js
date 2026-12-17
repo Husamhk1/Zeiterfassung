@@ -71,7 +71,11 @@ function crud(base) {
 }
 
 export const employeesApi = crud('/api/employees');
-export const projectsApi = crud('/api/projects');
+export const projectsApi = {
+  ...crud('/api/projects'),
+  /** Mitarbeiter zuordnen; leere Liste = Projekt für alle offen. */
+  setMembers: (id, employeeIds) => request('PUT', `/api/projects/${id}/members`, { employeeIds }),
+};
 export const recordsApi = crud('/api/time-records');
 
 export const usersApi = {

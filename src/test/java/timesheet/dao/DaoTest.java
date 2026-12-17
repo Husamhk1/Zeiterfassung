@@ -176,4 +176,56 @@ class DaoTest {
         assertEquals(2, records.find(null, null, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).size());
         assertEquals(1, records.find(a.getId(), null, LocalDate.of(2026, 12, 1), null).size());
     }
+
+    @Test
+    void projektOhneZuordnungIstFuerAlleOffen() {
+        Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
+        Project p = projects.create(new Project("P1", "Offen", null));
+        assertTrue(projects.findMemberIds(p.getId()).isEmpty());
+        assertTrue(projects.isOpenFor(p.getId(), a.getId()));
+    }
+
+    @Test
+    void zugeordnetesProjektNurFuerMitglieder() {
+        Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
+        Employee b = employees.create(new Employee("Ben", "B", "ben@example.com", null));
+        Project p = projects.create(new Project("P1", "Nur Anna", null));
+        projects.setMembers(p.getId(), List.of(a.getId(), a.getId())); // doppelte IDs stören nicht
+        assertEquals(List.of(a.getId()), projects.findMemberIds(p.getId()));
+        assertTrue(projects.isOpenFor(p.getId(), a.getId()));
+        assertFalse(projects.isOpenFor(p.getId(), b.getId()));
+
+        projects.setMembers(p.getId(), List.of()); // wieder für alle offen
+        assertTrue(projects.isOpenFor(p.getId(), b.getId()));
+    }
+
+    @Test
+    void sichtbareProjekteEinesMitarbeiters() {
+        Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
+        Employee b = employees.create(new Employee("Ben", "B", "ben@example.com", null));
+        Project offen = projects.create(new Project("P1", "Offen", null));
+        Project nurAnna = projects.create(new Project("P2", "Nur Anna", null));
+        Project nurBen = projects.create(new Project("P3", "Nur Ben", null));
+        // Ben hat auf P2 gebucht, bevor es Anna zugeordnet wurde
+        records.create(TimeRecord.of(b.getId(), nurAnna.getId(), LocalDate.of(2026, 12, 1), "8:00", "9:00", 0, null));
+        projects.setMembers(nurAnna.getId(), List.of(a.getId()));
+        projects.setMembers(nurBen.getId(), List.of(b.getId()));
+
+        List<ProjectDao.ProjectForEmployee> anna = projects.findVisibleFor(a.getId());
+        assertEquals(List.of("P1", "P2"), anna.stream().map(v -> v.project().getProjectNumber()).toList());
+        assertTrue(anna.stream().allMatch(ProjectDao.ProjectForEmployee::bookable));
+
+        List<ProjectDao.ProjectForEmployee> ben = projects.findVisibleFor(b.getId());
+        assertEquals(List.of("P1", "P2", "P3"), ben.stream().map(v -> v.project().getProjectNumber()).toList());
+        assertFalse(ben.get(1).bookable()); // P2: nur noch wegen alter Buchung sichtbar
+        assertEquals(1, records.findByEmployee(b.getId()).size()); // Buchung bleibt erhalten
+        assertTrue(offen.getId() > 0);
+    }
+
+    @Test
+    void zuordnungMitUnbekanntemMitarbeiterWirdAbgelehnt() {
+        Project p = projects.create(new Project("P1", "Projekt", null));
+        assertThrows(DataAccessException.class, () -> projects.setMembers(p.getId(), List.of(999)));
+        assertTrue(projects.findMemberIds(p.getId()).isEmpty()); // Transaktion zurückgerollt
+    }
 }

@@ -6,6 +6,8 @@ und einer **React**-Oberfläche.
 Funktionen:
 - **Konten mit Rollen:** Jeder kann sich registrieren. **Admins** (mit Admin-Code) sehen und verwalten alle Daten,
   **Mitarbeiter** sehen, buchen, ändern, löschen und exportieren nur ihre eigenen Zeiten
+- **Projekte Mitarbeitern zuordnen:** Projekte ohne Zuordnung sind für alle offen. Sind Mitarbeiter zugeordnet,
+  können nur diese (und Admins) darauf buchen. Alte Buchungen bleiben beim Entfernen erhalten
 - Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
   die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
@@ -115,9 +117,11 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 | GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
 | PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN"}` (nur Admin)               |
 | DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
+| PUT     | `/api/projects/{id}/members` | Mitarbeiter zuordnen, `{"employeeIds":[1,4]}`; `[]` = für alle offen (nur Admin) |
 
 Rechte: Mitarbeiter sehen in `/api/employees` nur sich selbst und in `/api/time-records` nur eigene Buchungen.
-Projekte sehen alle, ändern dürfen nur Admins.
+Mitarbeiter sehen offene und ihnen zugeordnete Projekte (Feld `bookable`) sowie Projekte, auf die sie früher
+gebucht haben (`bookable: false`). Ändern und zuordnen dürfen nur Admins.
 
 | Methode | Pfad                         | Beschreibung                                               |
 |---------|------------------------------|------------------------------------------------------------|
@@ -169,6 +173,7 @@ frontend/src/
     ├── TimeRecordForm.jsx          Formular Zeit buchen / bearbeiten
     ├── RecordsView.jsx             Buchungsliste mit Filter und Summen
     ├── MasterDataView.jsx          Mitarbeiter- und Projektverwaltung
+    ├── ProjectsView.jsx            Projekte inkl. Mitarbeiter-Zuordnung
     ├── AuthPage.jsx                Anmelden / Konto erstellen
     ├── UsersView.jsx               Benutzerkonten und Rollen (Admin)
     └── AccountView.jsx             Mein Konto, Passwort ändern

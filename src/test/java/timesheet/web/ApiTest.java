@@ -222,4 +222,61 @@ class ApiTest {
         book(anna, anna.employeeId());
         mvc.perform(as(admin, delete("/api/employees/" + anna.employeeId()))).andExpect(status().isConflict());
     }
+
+    // ---------- Projekt-Zuordnung ----------
+
+    private void assign(int project, int... employeeIds) throws Exception {
+        StringBuilder ids = new StringBuilder();
+        for (int id : employeeIds) {
+            ids.append(ids.length() == 0 ? "" : ",").append(id);
+        }
+        mvc.perform(as(admin, put("/api/projects/" + project + "/members")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"employeeIds\":[" + ids + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.memberIds", hasSize(employeeIds.length)));
+    }
+
+    @Test
+    void mitarbeiterKannNurAufZugeordneteOderOffeneProjekteBuchen() throws Exception {
+        assign(projectId, anna.employeeId());
+        book(anna, anna.employeeId());
+        mvc.perform(as(ben, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(ben.employeeId())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", is("Du bist diesem Projekt nicht zugeordnet")));
+        book(admin, ben.employeeId()); // Admins dürfen trotzdem buchen
+
+        assign(projectId); // leere Liste: wieder für alle offen
+        book(ben, ben.employeeId());
+    }
+
+    @Test
+    void projektlisteZeigtNurPassendeProjekte() throws Exception {
+        assign(projectId, anna.employeeId());
+        String ids = mvc.perform(as(ben, get("/api/projects"))).andReturn().getResponse().getContentAsString();
+        List<Integer> benSees = JsonPath.read(ids, "$[*].id");
+        org.junit.jupiter.api.Assertions.assertFalse(benSees.contains(projectId));
+        mvc.perform(as(ben, get("/api/projects/" + projectId))).andExpect(status().isNotFound());
+        mvc.perform(as(anna, get("/api/projects/" + projectId))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookable", is(true)));
+    }
+
+    @Test
+    void alteBuchungBleibtNachEntfernenSichtbarUndKorrigierbar() throws Exception {
+        int own = book(ben, ben.employeeId());
+        assign(projectId, anna.employeeId()); // Ben wird "entfernt"
+        mvc.perform(as(ben, get("/api/time-records/" + own))).andExpect(status().isOk());
+        mvc.perform(as(ben, get("/api/projects/" + projectId))).andExpect(jsonPath("$.bookable", is(false)));
+        // Korrektur der alten Buchung auf demselben Projekt ist erlaubt
+        mvc.perform(as(ben, put("/api/time-records/" + own)).contentType(MediaType.APPLICATION_JSON)
+                .content(booking(ben.employeeId()).replace("17:00", "16:00"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void nurAdminsKoennenZuordnen() throws Exception {
+        mvc.perform(as(anna, put("/api/projects/" + projectId + "/members")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeIds\":[" + anna.employeeId() + "]}")).andExpect(status().isForbidden());
+        mvc.perform(as(admin, put("/api/projects/" + projectId + "/members")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeIds\":[999999]}")).andExpect(status().isBadRequest());
+    }
 }

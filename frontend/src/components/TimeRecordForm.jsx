@@ -5,9 +5,10 @@ import Notice from './Notice.jsx';
 
 function emptyRecord(employees, projects, defaultEmployeeId) {
   const preferred = employees.find((e) => e.id === defaultEmployeeId);
+  const firstBookable = projects.find((p) => p.bookable !== false);
   return {
     employeeId: preferred?.id ?? employees[0]?.id ?? '',
-    projectId: projects[0]?.id ?? '',
+    projectId: firstBookable?.id ?? '',
     date: todayIso(),
     startTime: '08:00',
     endTime: '16:30',
@@ -30,6 +31,9 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   const [busy, setBusy] = useState(false);
 
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+
+  // Nur buchbare Projekte anbieten – beim Bearbeiten bleibt das bisherige Projekt immer wählbar
+  const projectOptions = projects.filter((p) => p.bookable !== false || p.id === initial?.projectId);
 
   const minutes = previewMinutes(form.startTime, form.endTime, form.breakMinutes);
   const nextDay = form.startTime && form.endTime && form.endTime <= form.startTime;
@@ -83,9 +87,10 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
         <label>
           Projekt
           <select value={form.projectId} onChange={set('projectId')} required>
-            {projects.map((p) => (
+            {projectOptions.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.projectNumber} – {p.projectName}
+                {p.bookable === false ? ' (nicht mehr zugeordnet)' : ''}
               </option>
             ))}
           </select>
