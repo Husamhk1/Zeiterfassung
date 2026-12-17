@@ -22,8 +22,9 @@ import timesheet.web.Dtos.MembersRequest;
 import timesheet.web.Dtos.ProjectDto;
 
 /**
- * Projekte. Admins sehen alle Projekte inkl. Zuordnung und dürfen sie ändern.
- * Mitarbeiter sehen offene und ihnen zugeordnete Projekte (plus Projekte mit eigenen alten Buchungen).
+ * Projekte. Anlegen dürfen alle. Bearbeiten, Löschen und Zuordnen dürfen nur Admins.
+ * Admins sehen alle Projekte inkl. Zuordnung; Mitarbeiter sehen offene und ihnen zugeordnete Projekte
+ * (plus Projekte mit eigenen alten Buchungen).
  */
 @RestController
 @RequestMapping("/api/projects")
@@ -63,10 +64,10 @@ public class ProjectController {
                 .orElseThrow(() -> notFound(id));
     }
 
+    /** Projekte anlegen dürfen alle angemeldeten Benutzer. Neue Projekte sind zunächst für alle offen. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectDto create(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @RequestBody ProjectDto dto) {
-        ForbiddenException.requireAdmin(me);
         Project p = projects.create(dto.toModel());
         return ProjectDto.from(p, List.of(), true);
     }

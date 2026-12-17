@@ -163,13 +163,24 @@ class ApiTest {
         mvc.perform(as(anna, put("/api/time-records/" + own)).contentType(MediaType.APPLICATION_JSON)
                 .content(booking(ben.employeeId()))).andExpect(status().isForbidden());
         mvc.perform(as(anna, delete("/api/time-records/" + own))).andExpect(status().isNoContent());
+        mvc.perform(as(anna, get("/api/time-records/" + own))).andExpect(status().isNotFound());
     }
 
     @Test
-    void mitarbeiterSiehtProjekteDarfSieAberNichtAendern() throws Exception {
-        mvc.perform(as(anna, get("/api/projects"))).andExpect(status().isOk());
-        mvc.perform(as(anna, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+    void mitarbeiterKannProjektAnlegenAberNichtAendernOderLoeschen() throws Exception {
+        String body = mvc.perform(as(anna, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectNumber\":\"" + unique("A") + "\",\"projectName\":\"Annas Projekt\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int annasProject = JsonPath.read(body, "$.id");
+        // Neues Projekt ist für alle offen: auch Ben kann darauf buchen
+        mvc.perform(as(ben, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(ben.employeeId()).replace("\"projectId\":" + projectId, "\"projectId\":" + annasProject)))
+                .andExpect(status().isCreated());
+        // Bearbeiten, Löschen und Zuordnen nur für Admins
+        mvc.perform(as(anna, put("/api/projects/" + annasProject)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"projectNumber\":\"X\",\"projectName\":\"Y\"}")).andExpect(status().isForbidden());
+        mvc.perform(as(anna, delete("/api/projects/" + annasProject))).andExpect(status().isForbidden());
         mvc.perform(as(anna, delete("/api/projects/" + projectId))).andExpect(status().isForbidden());
     }
 

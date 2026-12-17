@@ -29,8 +29,14 @@ export default function ProjectsView({ isAdmin, projects, employees, onChanged }
         items={projects.filter((p) => p.bookable !== false)}
         onChanged={onChanged}
         describe={describe}
-        readOnly
-        intro={<p className="hint">Auf diese Projekte kannst du Zeit buchen.</p>}
+        canCreate
+        canModify={false}
+        intro={
+          <p className="hint">
+            Auf diese Projekte kannst du Zeit buchen. Neue Projekte, die du anlegst, sind für alle offen.
+            Ändern oder löschen können Projekte nur Admins.
+          </p>
+        }
       />
     );
   }

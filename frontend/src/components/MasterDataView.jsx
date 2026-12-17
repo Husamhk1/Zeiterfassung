@@ -8,10 +8,12 @@ import { Pencil, Trash2 } from 'lucide-react';
  *
  * Optional: `extraColumns` = [{ label, render(item) }] für zusätzliche Spalten,
  * `extraActions(item)` für zusätzliche Buttons je Zeile, `panel` wird über der Tabelle angezeigt.
+ * Rechte: `canCreate` (Formular „Neu“) und `canModify` (Bearbeiten/Löschen); `readOnly` schaltet beides ab.
  */
 export default function MasterDataView({
   title, singular, api, fields, items, onChanged, describe, readOnly,
   extraColumns = [], extraActions, panel, intro,
+  canCreate = !readOnly, canModify = !readOnly,
 }) {
   const empty = Object.fromEntries(fields.map((f) => [f.name, '']));
   const [form, setForm] = useState(empty);
@@ -71,7 +73,7 @@ export default function MasterDataView({
       {error && <Notice type="error">{error}</Notice>}
       {info && <Notice type="success">{info}</Notice>}
 
-      {!readOnly && (
+      {canCreate && (
       <form className={editingId ? 'form inline-form editing' : 'form inline-form'} onSubmit={submit}>
         <h3>{editingId ? `${singular} bearbeiten` : `Neu: ${singular}`}</h3>
         <div className="grid-auto">
@@ -118,7 +120,7 @@ export default function MasterDataView({
                 {extraColumns.map((c) => (
                   <th key={c.label}>{c.label}</th>
                 ))}
-                {!readOnly && <th aria-label="Aktionen" />}
+                {canModify && <th aria-label="Aktionen" />}
               </tr>
             </thead>
             <tbody>
@@ -132,7 +134,7 @@ export default function MasterDataView({
                   {extraColumns.map((c) => (
                     <td key={c.label}>{c.render(item)}</td>
                   ))}
-                  {!readOnly && (
+                  {canModify && (
                   <td className="actions">
                     {confirmDelete === item.id ? (
                       <>
