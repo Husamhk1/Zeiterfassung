@@ -195,15 +195,11 @@ export default function App() {
             {missingProjects ? (
               <div className="empty">
                 <p>
-                  {isAdmin
-                    ? 'Es gibt noch keine Projekte, auf die du Zeit buchen kannst.'
-                    : 'Dir ist noch kein Projekt zugeordnet, auf das du Zeit buchen kannst.'}
+                  {projects.length === 0
+                    ? 'Es gibt noch keine Projekte, auf die du Zeit buchen kannst. Lege zuerst ein Projekt an.'
+                    : 'Dir ist noch kein offenes Projekt zugeordnet. Lege ein neues Projekt an oder bitte einen Admin, dich zuzuordnen.'}
                 </p>
-                {isAdmin ? (
-                  <button className="btn" onClick={() => setTab('projects')}>Projekt anlegen</button>
-                ) : (
-                  <p>Bitte deine/n Vorgesetzte/n, ein Projekt anzulegen.</p>
-                )}
+                <button className="btn primary" onClick={() => setTab('projects')}>Projekt anlegen</button>
               </div>
             ) : (
               <>
