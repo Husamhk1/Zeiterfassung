@@ -5,7 +5,8 @@ und einer **React**-Oberfläche.
 
 Funktionen:
 - **Konten mit Rollen:** Jeder kann sich registrieren. **Admins** (mit Admin-Code) sehen und verwalten alle Daten,
-  **Mitarbeiter** sehen, buchen, ändern, löschen und exportieren nur ihre eigenen Zeiten
+  **Mitarbeiter** sehen, buchen, ändern, löschen und exportieren nur ihre eigenen Zeiten und dürfen neue
+  Projekte anlegen – Projekte ändern oder löschen dürfen nur Admins
 - **Projekte Mitarbeitern zuordnen:** Projekte ohne Zuordnung sind für alle offen. Sind Mitarbeiter zugeordnet,
   können nur diese (und Admins) darauf buchen. Alte Buchungen bleiben beim Entfernen erhalten
 - Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
@@ -137,7 +138,18 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 
 Rechte: Mitarbeiter sehen in `/api/employees` nur sich selbst und in `/api/time-records` nur eigene Buchungen.
 Mitarbeiter sehen offene und ihnen zugeordnete Projekte (Feld `bookable`) sowie Projekte, auf die sie früher
-gebucht haben (`bookable: false`). Ändern und zuordnen dürfen nur Admins.
+gebucht haben (`bookable: false`). **Anlegen** dürfen alle (neue Projekte sind für alle offen);
+**ändern, löschen und zuordnen** dürfen nur Admins. Eigene Buchungen ändern und löschen dürfen alle.
+
+| Aktion                         | Mitarbeiter        | Admin |
+|--------------------------------|--------------------|-------|
+| Zeit buchen                    | nur für sich       | für alle |
+| Buchung ändern                 | nur eigene         | alle  |
+| Buchung löschen                | nur eigene         | alle  |
+| Projekt anlegen                | ✓                  | ✓     |
+| Projekt ändern / löschen       | –                  | ✓     |
+| Mitarbeiter einem Projekt zuordnen | –              | ✓     |
+| Benutzer & Rollen verwalten    | –                  | ✓     |
 
 | Methode | Pfad                         | Beschreibung                                               |
 |---------|------------------------------|------------------------------------------------------------|

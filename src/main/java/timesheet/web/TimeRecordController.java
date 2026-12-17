@@ -22,7 +22,7 @@ import timesheet.model.TimeRecord;
 import timesheet.web.Dtos.TimeRecordDto;
 
 /**
- * Zeitbuchungen. Admins dürfen alles; Mitarbeiter sehen, buchen, ändern und löschen
+ * Zeitbuchungen. Admins dürfen alles. Mitarbeiter sehen, buchen, ändern und löschen
  * ausschließlich ihre eigenen Buchungen.
  */
 @RestController
@@ -93,7 +93,7 @@ public class TimeRecordController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        loadOwn(me, id);
+        loadOwn(me, id); // Mitarbeiter: nur eigene Buchungen; fremde ergeben 404
         if (!records.delete(id)) {
             throw notFound(id);
         }
