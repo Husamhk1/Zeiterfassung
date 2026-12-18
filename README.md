@@ -68,7 +68,7 @@ $env:ZEITERFASSUNG_ADMIN_CODE = 'ein-langer-geheimer-code'; mvn spring-boot:run
 
 Danach registriert sich der/die Vorgesetzte unter „Konto erstellen“, setzt den Haken
 „Ich bin Vorgesetzte/r“ und gibt den Code ein. Alle anderen registrieren sich ohne Code als Mitarbeiter.
-Weitere Admins kann ein Admin im Reiter **Benutzer** ernennen.
+Weitere Admins kann ein Admin im Menüpunkt **Mitarbeiter** (Spalte „Rolle“) oder unter **Benutzer & Rechte** ernennen.
 
 ### Beispieldaten
 

@@ -2,22 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { authApi, employeesApi, hasToken, projectsApi, setUnauthorizedHandler } from './api.js';
 import TimeRecordForm from './components/TimeRecordForm.jsx';
 import RecordsView from './components/RecordsView.jsx';
-import MasterDataView from './components/MasterDataView.jsx';
 import UsersView from './components/UsersView.jsx';
 import ProjectsView from './components/ProjectsView.jsx';
+import EmployeesView from './components/EmployeesView.jsx';
 import AccountView from './components/AccountView.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import Notice from './components/Notice.jsx';
 import BrandMark from './components/BrandMark.jsx';
 import { Clock, ListChecks, Users, FolderKanban, ShieldCheck, UserCircle, LogOut } from 'lucide-react';
 import { BRAND } from './brand.js';
-
-const EMPLOYEE_FIELDS = [
-  { name: 'firstName', label: 'Vorname', required: true },
-  { name: 'lastName', label: 'Nachname', required: true },
-  { name: 'email', label: 'E-Mail', type: 'email', required: true },
-  { name: 'position', label: 'Position' },
-];
 
 function tabsFor(isAdmin) {
   return [
@@ -224,15 +217,7 @@ export default function App() {
         {tab === 'records' && <RecordsView employees={employees} projects={projects} isAdmin={isAdmin} />}
 
         {tab === 'employees' && isAdmin && (
-          <MasterDataView
-            title="Mitarbeiter"
-            singular="Mitarbeiter"
-            api={employeesApi}
-            fields={EMPLOYEE_FIELDS}
-            items={employees}
-            onChanged={reloadMasterData}
-            describe={(e) => `${e.firstName} ${e.lastName}`}
-          />
+          <EmployeesView me={me} employees={employees} onChanged={reloadMasterData} />
         )}
 
         {tab === 'projects' && (
