@@ -68,7 +68,11 @@ $env:ZEITERFASSUNG_ADMIN_CODE = 'ein-langer-geheimer-code'; mvn spring-boot:run
 
 Danach registriert sich der/die Vorgesetzte unter „Konto erstellen“, setzt den Haken
 „Ich bin Vorgesetzte/r“ und gibt den Code ein. Alle anderen registrieren sich ohne Code als Mitarbeiter.
-Weitere Admins kann ein Admin im Menüpunkt **Mitarbeiter** (Spalte „Rolle“) oder unter **Benutzer & Rechte** ernennen.
+**Rollen ändern geht nur mit dem Admin-Code** – er wird bei jeder Änderung abgefragt:
+- Admins ändern Rollen im Menüpunkt **Mitarbeiter** (Spalte „Rolle“) oder unter **Benutzer & Rechte**.
+- Mitarbeiter können unter **Mein Konto** mit dem Code selbst Admin werden.
+- Nach 5 falschen Codes ist Rollen ändern für dieses Konto 15 Minuten gesperrt.
+- Der letzte Admin kann nicht herabgestuft werden.
 
 ### Beispieldaten
 
@@ -132,7 +136,7 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 | GET     | `/api/auth/me`               | Angemeldeter Benutzer mit Rolle                            |
 | POST    | `/api/auth/password`         | Passwort ändern                                            |
 | GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
-| PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN"}` (nur Admin)               |
+| PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN","adminCode":"…"}` – Code Pflicht; Mitarbeiter nur eigene Rolle; 429 nach 5 Fehlversuchen |
 | DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
 | PUT     | `/api/projects/{id}/members` | Mitarbeiter zuordnen, `{"employeeIds":[1,4]}`; `[]` = für alle offen (nur Admin) |
 
@@ -149,7 +153,8 @@ gebucht haben (`bookable: false`). **Anlegen** dürfen alle (neue Projekte sind 
 | Projekt anlegen                | ✓                  | ✓     |
 | Projekt ändern / löschen       | –                  | ✓     |
 | Mitarbeiter einem Projekt zuordnen | –              | ✓     |
-| Benutzer & Rollen verwalten    | –                  | ✓     |
+| Rolle ändern (mit Admin-Code)  | nur eigene         | alle  |
+| Benutzer verwalten / löschen   | –                  | ✓     |
 
 | Methode | Pfad                         | Beschreibung                                               |
 |---------|------------------------------|------------------------------------------------------------|

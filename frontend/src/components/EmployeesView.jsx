@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { employeesApi, usersApi } from '../api.js';
 import MasterDataView from './MasterDataView.jsx';
 import Notice from './Notice.jsx';
+import RoleChangeDialog from './RoleChangeDialog.jsx';
 
 const EMPLOYEE_FIELDS = [
   { name: 'firstName', label: 'Vorname', required: true },
@@ -14,11 +15,11 @@ const EMPLOYEE_FIELDS = [
  * Mitarbeiterverwaltung (nur Admins) inkl. Spalte „Rolle“:
  * Hat ein Mitarbeiter ein Konto, kann seine Rolle direkt hier geändert werden.
  */
-export default function EmployeesView({ me, employees, onChanged }) {
+export default function EmployeesView({ me, employees, onChanged, onMeChanged }) {
   const [users, setUsers] = useState([]);
   const [roleError, setRoleError] = useState(null);
   const [roleInfo, setRoleInfo] = useState(null);
-  const [busyId, setBusyId] = useState(null);
+  const [pending, setPending] = useState(null); // { employee, account, role }
 
   const loadUsers = useCallback(async () => {
     try {
@@ -34,19 +35,14 @@ export default function EmployeesView({ me, employees, onChanged }) {
 
   const accountOf = (employeeId) => users.find((u) => u.employeeId === employeeId);
 
-  async function changeRole(employee, account, role) {
+  async function confirmRole(adminCode) {
+    const { employee, account, role } = pending;
+    await usersApi.setRole(account.id, role, adminCode); // Fehler zeigt der Dialog an
+    setPending(null);
     setRoleError(null);
-    setRoleInfo(null);
-    setBusyId(employee.id);
-    try {
-      await usersApi.setRole(account.id, role);
-      setRoleInfo(`${employee.firstName} ${employee.lastName} ist jetzt ${role === 'ADMIN' ? 'Admin' : 'Mitarbeiter'}.`);
-      await loadUsers();
-    } catch (err) {
-      setRoleError(err.message);
-    } finally {
-      setBusyId(null);
-    }
+    setRoleInfo(`${employee.firstName} ${employee.lastName} ist jetzt ${role === 'ADMIN' ? 'Admin' : 'Mitarbeiter'}.`);
+    await loadUsers();
+    if (account.id === me.userId) onMeChanged?.();
   }
 
   function renderRole(employee) {
@@ -63,13 +59,14 @@ export default function EmployeesView({ me, employees, onChanged }) {
       <select
         className="compact"
         value={account.role}
-        disabled={isMe || busyId === employee.id}
-        title={isMe ? 'Die eigene Rolle kann nur ein anderer Admin ändern' : undefined}
         aria-label={`Rolle von ${employee.firstName} ${employee.lastName}`}
-        onChange={(e) => changeRole(employee, account, e.target.value)}
+        onChange={(e) => {
+          setRoleInfo(null);
+          setPending({ employee, account, role: e.target.value });
+        }}
       >
-        <option value="EMPLOYEE">Mitarbeiter</option>
-        <option value="ADMIN">Admin</option>
+        <option value="EMPLOYEE">Mitarbeiter{isMe ? ' (du)' : ''}</option>
+        <option value="ADMIN">Admin{isMe ? ' (du)' : ''}</option>
       </select>
     );
   }
@@ -88,13 +85,21 @@ export default function EmployeesView({ me, employees, onChanged }) {
         describe={(e) => `${e.firstName} ${e.lastName}`}
         intro={
           <p className="hint">
-            In der Spalte <strong>Rolle</strong> legst du fest, wer Admin ist. Admins sehen und verwalten alle Daten,
-            Mitarbeiter nur ihre eigenen Buchungen. Mitarbeiter ohne Konto bekommen eine Rolle, sobald sie sich mit
+            In der Spalte <strong>Rolle</strong> legst du fest, wer Admin ist – jede Änderung muss mit dem
+            Admin-Code bestätigt werden. Admins sehen und verwalten alle Daten, Mitarbeiter nur ihre eigenen Buchungen. Mitarbeiter ohne Konto bekommen eine Rolle, sobald sie sich mit
             ihrer E-Mail-Adresse registrieren.
           </p>
         }
         extraColumns={[{ label: 'Rolle', render: renderRole }]}
       />
+      {pending && (
+        <RoleChangeDialog
+          name={`${pending.employee.firstName} ${pending.employee.lastName}`}
+          role={pending.role}
+          onConfirm={confirmRole}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </>
   );
 }

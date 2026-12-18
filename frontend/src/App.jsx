@@ -85,6 +85,19 @@ export default function App() {
     if (me) reloadMasterData();
   }, [me, tab, reloadMasterData]);
 
+  /** Nach einer Änderung der eigenen Rolle: Benutzer neu laden, Admin-Reiter ggf. verlassen. */
+  const refreshMe = useCallback(async () => {
+    try {
+      const fresh = await authApi.me();
+      setMe(fresh);
+      if (fresh.role !== 'ADMIN') {
+        setTab((t) => (t === 'employees' || t === 'users' ? 'account' : t));
+      }
+    } catch {
+      // 401 wird vom API-Modul behandelt
+    }
+  }, []);
+
   async function logout() {
     await authApi.logout().catch(() => {});
     setMe(null);
@@ -217,16 +230,16 @@ export default function App() {
         {tab === 'records' && <RecordsView employees={employees} projects={projects} isAdmin={isAdmin} />}
 
         {tab === 'employees' && isAdmin && (
-          <EmployeesView me={me} employees={employees} onChanged={reloadMasterData} />
+          <EmployeesView me={me} employees={employees} onChanged={reloadMasterData} onMeChanged={refreshMe} />
         )}
 
         {tab === 'projects' && (
           <ProjectsView isAdmin={isAdmin} projects={projects} employees={employees} onChanged={reloadMasterData} />
         )}
 
-        {tab === 'users' && isAdmin && <UsersView me={me} employees={employees} />}
+        {tab === 'users' && isAdmin && <UsersView me={me} employees={employees} onMeChanged={refreshMe} />}
 
-        {tab === 'account' && <AccountView me={me} />}
+        {tab === 'account' && <AccountView me={me} onMeChanged={refreshMe} />}
       </main>
         <footer className="app-footer">
           {BRAND.company} · {BRAND.product}

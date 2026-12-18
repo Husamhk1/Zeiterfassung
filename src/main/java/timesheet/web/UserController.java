@@ -11,20 +11,27 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import timesheet.auth.AuthService;
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.Role;
 import timesheet.auth.User;
 import timesheet.dao.UserDao;
 
-/** Benutzerverwaltung – nur für Admins. */
+/**
+ * Benutzerverwaltung. Konten auflisten und löschen: nur Admins.
+ * Rollen ändern: nur mit dem Admin-Code (bei jeder Änderung). Admins können so jede Rolle ändern,
+ * Mitarbeiter ihre eigene – z. B. um mit dem Code selbst Admin zu werden.
+ */
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
 
     private final UserDao users;
+    private final AuthService auth;
 
-    public UserController(UserDao users) {
+    public UserController(UserDao users, AuthService auth) {
         this.users = users;
+        this.auth = auth;
     }
 
     public record UserDto(int id, String email, String role, int employeeId) {
@@ -33,7 +40,8 @@ public class UserController {
         }
     }
 
-    public record RoleRequest(String role) {
+    /** Neue Rolle plus Admin-Code, z. B. {@code {"role":"ADMIN","adminCode":"..."}}. */
+    public record RoleRequest(String role, String adminCode) {
     }
 
     @GetMapping
@@ -45,7 +53,10 @@ public class UserController {
     @PutMapping("/{id}/role")
     public UserDto changeRole(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me,
                               @PathVariable int id, @RequestBody RoleRequest req) {
-        ForbiddenException.requireAdmin(me);
+        if (!me.isAdmin() && me.id() != id) {
+            throw new ForbiddenException("Ohne Admin-Rechte kannst du mit dem Code nur deine eigene Rolle ändern");
+        }
+        auth.verifyAdminCode(me, req.adminCode()); // bei jeder Änderung, auch für Admins
         Role role;
         try {
             role = Role.valueOf(String.valueOf(req.role()).toUpperCase());

@@ -80,7 +80,8 @@ export const recordsApi = crud('/api/time-records');
 
 export const usersApi = {
   list: () => request('GET', '/api/users'),
-  setRole: (id, role) => request('PUT', `/api/users/${id}/role`, { role }),
+  /** Rolle ändern – nur mit Admin-Code (wird bei jeder Änderung abgefragt). */
+  setRole: (id, role, adminCode) => request('PUT', `/api/users/${id}/role`, { role, adminCode }),
   remove: (id) => request('DELETE', `/api/users/${id}`),
 };
 
