@@ -121,4 +121,53 @@ class AuthServiceTest {
         assertThrows(UnauthorizedException.class, () -> auth.login("a@example.com", "passwort123"));
         auth.login("a@example.com", "neuesPasswort1");
     }
+
+    // ---------- Admin-Code für Rollenänderungen ----------
+
+    @Test
+    void richtigerAdminCodeWirdAkzeptiert() {
+        User u = auth.register("A", "B", "a@example.com", "passwort123", null);
+        auth.verifyAdminCode(u, CODE);
+        auth.verifyAdminCode(u, "  " + CODE + "  "); // Leerzeichen am Rand egal
+    }
+
+    @Test
+    void fehlenderOderFalscherAdminCodeWirdAbgelehnt() {
+        User u = auth.register("A", "B", "a@example.com", "passwort123", null);
+        assertEquals("Bitte den Admin-Code eingeben",
+                assertThrows(IllegalArgumentException.class, () -> auth.verifyAdminCode(u, "")).getMessage());
+        assertEquals("Der Admin-Code ist falsch (noch 4 Versuche)",
+                assertThrows(IllegalArgumentException.class, () -> auth.verifyAdminCode(u, "falsch")).getMessage());
+    }
+
+    @Test
+    void nachFuenfFehlversuchenGesperrtAuchMitRichtigemCode() {
+        User u = auth.register("A", "B", "a@example.com", "passwort123", null);
+        for (int i = 1; i < AuthService.MAX_CODE_ATTEMPTS; i++) {
+            assertThrows(IllegalArgumentException.class, () -> auth.verifyAdminCode(u, "falsch"));
+        }
+        assertThrows(TooManyAttemptsException.class, () -> auth.verifyAdminCode(u, "falsch"));
+        assertThrows(TooManyAttemptsException.class, () -> auth.verifyAdminCode(u, CODE)); // gesperrt
+        // Andere Benutzer sind nicht betroffen
+        User other = auth.register("C", "D", "c@example.com", "passwort123", null);
+        auth.verifyAdminCode(other, CODE);
+    }
+
+    @Test
+    void erfolgreicherCodeSetztFehlversucheZurueck() {
+        User u = auth.register("A", "B", "a@example.com", "passwort123", null);
+        for (int i = 1; i < AuthService.MAX_CODE_ATTEMPTS; i++) {
+            assertThrows(IllegalArgumentException.class, () -> auth.verifyAdminCode(u, "falsch"));
+        }
+        auth.verifyAdminCode(u, CODE);
+        assertEquals("Der Admin-Code ist falsch (noch 4 Versuche)",
+                assertThrows(IllegalArgumentException.class, () -> auth.verifyAdminCode(u, "falsch")).getMessage());
+    }
+
+    @Test
+    void ohneEingerichtetenCodeKeineRollenaenderung() {
+        AuthService noCode = new AuthService(users, employees, "", Duration.ofHours(12));
+        User u = noCode.register("A", "B", "a@example.com", "passwort123", null);
+        assertThrows(IllegalArgumentException.class, () -> noCode.verifyAdminCode(u, "egal"));
+    }
 }

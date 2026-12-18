@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { usersApi } from '../api.js';
 import Notice from './Notice.jsx';
+import RoleChangeDialog from './RoleChangeDialog.jsx';
 
 /** Benutzerkonten verwalten (nur Admins): Rolle ändern, Konto löschen. */
-export default function UsersView({ me, employees }) {
+export default function UsersView({ me, employees, onMeChanged }) {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState(null);
   const [info, setInfo] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [pending, setPending] = useState(null); // { user, role }
 
   const load = useCallback(async () => {
     try {
@@ -26,16 +28,14 @@ export default function UsersView({ me, employees }) {
     return e ? `${e.firstName} ${e.lastName}` : '–';
   };
 
-  async function changeRole(u, role) {
+  async function confirmRole(adminCode) {
+    const { user, role } = pending;
+    await usersApi.setRole(user.id, role, adminCode); // Fehler zeigt der Dialog an
+    setPending(null);
     setError(null);
-    setInfo(null);
-    try {
-      await usersApi.setRole(u.id, role);
-      setInfo(`${name(u)} ist jetzt ${role === 'ADMIN' ? 'Admin' : 'Mitarbeiter'}.`);
-      load();
-    } catch (err) {
-      setError(err.message);
-    }
+    setInfo(`${name(user)} ist jetzt ${role === 'ADMIN' ? 'Admin' : 'Mitarbeiter'}.`);
+    load();
+    if (user.id === me.userId) onMeChanged?.();
   }
 
   async function remove(u) {
@@ -57,6 +57,7 @@ export default function UsersView({ me, employees }) {
       <h2>Benutzerkonten</h2>
       <p className="hint">
         Admins sehen und bearbeiten alle Daten. Mitarbeiter sehen nur ihre eigenen Buchungen.
+        Jede Rollenänderung muss mit dem Admin-Code bestätigt werden.
       </p>
       {error && <Notice type="error">{error}</Notice>}
       {info && <Notice type="success">{info}</Notice>}
@@ -82,10 +83,11 @@ export default function UsersView({ me, employees }) {
                   <select
                     className="compact"
                     value={u.role}
-                    disabled={u.id === me.userId}
-                    title={u.id === me.userId ? 'Die eigene Rolle kann nur ein anderer Admin ändern' : undefined}
                     aria-label={`Rolle von ${name(u)}`}
-                    onChange={(e) => changeRole(u, e.target.value)}
+                    onChange={(e) => {
+                      setInfo(null);
+                      setPending({ user: u, role: e.target.value });
+                    }}
                   >
                     <option value="EMPLOYEE">Mitarbeiter</option>
                     <option value="ADMIN">Admin</option>
@@ -108,6 +110,14 @@ export default function UsersView({ me, employees }) {
           </tbody>
         </table>
       </div>
+      {pending && (
+        <RoleChangeDialog
+          name={name(pending.user)}
+          role={pending.role}
+          onConfirm={confirmRole}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </section>
   );
 }

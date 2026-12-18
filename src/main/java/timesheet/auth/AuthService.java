@@ -8,7 +8,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.UserDao;
 import timesheet.model.Employee;
@@ -27,6 +29,16 @@ public class AuthService {
 
     public static final int MIN_PASSWORD_LENGTH = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    /** Nach so vielen falschen Admin-Codes wird ein Konto vorübergehend gesperrt. */
+    public static final int MAX_CODE_ATTEMPTS = 5;
+    public static final Duration CODE_LOCK_TIME = Duration.ofMinutes(15);
+
+    /** Fehlversuche beim Admin-Code je Benutzer (nur im Arbeitsspeicher, nach Neustart zurückgesetzt). */
+    private final Map<Integer, CodeAttempts> codeAttempts = new ConcurrentHashMap<>();
+
+    private record CodeAttempts(int failures, LocalDateTime lockedUntil) {
+    }
 
     private final UserDao users;
     private final EmployeeDao employees;
@@ -92,6 +104,41 @@ public class AuthService {
         LocalDateTime expires = now.plus(tokenLifetime);
         users.saveToken(sha256(token), found.get().user().id(), expires);
         return new Session(token, found.get().user(), expires);
+    }
+
+    /**
+     * Prüft den Admin-Code für eine Rollenänderung. Wird bei jeder Änderung verlangt –
+     * auch von Admins. Nach {@value #MAX_CODE_ATTEMPTS} Fehlversuchen ist der Benutzer
+     * für {@link #CODE_LOCK_TIME} gesperrt, damit niemand den Code durch Ausprobieren errät.
+     */
+    public void verifyAdminCode(User user, String givenCode) {
+        if (adminCode.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Rollen ändern ist nicht eingerichtet (zeiterfassung.admin-code fehlt auf dem Server)");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        CodeAttempts attempts = codeAttempts.get(user.id());
+        if (attempts != null && attempts.lockedUntil() != null && now.isBefore(attempts.lockedUntil())) {
+            long minutes = Math.max(1, Duration.between(now, attempts.lockedUntil()).toMinutes() + 1);
+            throw new TooManyAttemptsException("Zu viele falsche Admin-Codes. Bitte in " + minutes
+                    + " Minuten erneut versuchen.");
+        }
+        if (givenCode == null || givenCode.isBlank()) {
+            throw new IllegalArgumentException("Bitte den Admin-Code eingeben");
+        }
+        if (!constantTimeEquals(givenCode.trim(), adminCode)) {
+            int failures = (attempts == null || attempts.lockedUntil() != null ? 0 : attempts.failures()) + 1;
+            if (failures >= MAX_CODE_ATTEMPTS) {
+                codeAttempts.put(user.id(), new CodeAttempts(failures, now.plus(CODE_LOCK_TIME)));
+                throw new TooManyAttemptsException("Zu viele falsche Admin-Codes. Rollen ändern ist für "
+                        + CODE_LOCK_TIME.toMinutes() + " Minuten gesperrt.");
+            }
+            codeAttempts.put(user.id(), new CodeAttempts(failures, null));
+            int left = MAX_CODE_ATTEMPTS - failures;
+            throw new IllegalArgumentException("Der Admin-Code ist falsch (noch " + left
+                    + (left == 1 ? " Versuch)" : " Versuche)"));
+        }
+        codeAttempts.remove(user.id());
     }
 
     public void logout(String token) {

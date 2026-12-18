@@ -206,16 +206,41 @@ class ApiTest {
         mvc.perform(as(admin, get("/api/users"))).andExpect(status().isOk());
     }
 
-    @Test
-    void adminKannRolleAendern() throws Exception {
+    private int userIdOf(Account a) throws Exception {
         String users = mvc.perform(as(admin, get("/api/users"))).andReturn().getResponse().getContentAsString();
-        List<Integer> ids = JsonPath.read(users, "$[?(@.employeeId == " + anna.employeeId() + ")].id");
-        int annaUserId = ids.get(0);
-        mvc.perform(as(admin, put("/api/users/" + annaUserId + "/role")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"role\":\"ADMIN\"}"))
-                .andExpect(status().isOk())
+        List<Integer> ids = JsonPath.read(users, "$[?(@.employeeId == " + a.employeeId() + ")].id");
+        return ids.get(0);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions setRole(Account who, int userId, String role, String code)
+            throws Exception {
+        String codeJson = code == null ? "" : ",\"adminCode\":\"" + code + "\"";
+        return mvc.perform(as(who, put("/api/users/" + userId + "/role")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"" + role + "\"" + codeJson + "}"));
+    }
+
+    @Test
+    void adminKannRolleNurMitAdminCodeAendern() throws Exception {
+        int annaUserId = userIdOf(anna);
+        setRole(admin, annaUserId, "ADMIN", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", is("Bitte den Admin-Code eingeben")));
+        setRole(admin, annaUserId, "ADMIN", "falsch").andExpect(status().isBadRequest());
+        setRole(admin, annaUserId, "ADMIN", ADMIN_CODE).andExpect(status().isOk())
                 .andExpect(jsonPath("$.role", is("ADMIN")));
         mvc.perform(as(anna, get("/api/users"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void mitarbeiterKannMitCodeSelbstAdminWerden() throws Exception {
+        int benUserId = userIdOf(ben);
+        setRole(ben, benUserId, "ADMIN", "falsch").andExpect(status().isBadRequest());
+        setRole(ben, benUserId, "ADMIN", ADMIN_CODE).andExpect(status().isOk());
+        mvc.perform(as(ben, get("/api/auth/me"))).andExpect(jsonPath("$.role", is("ADMIN")));
+    }
+
+    @Test
+    void mitarbeiterKannRolleAndererNichtAendern() throws Exception {
+        setRole(anna, userIdOf(ben), "ADMIN", ADMIN_CODE).andExpect(status().isForbidden());
     }
 
     // ---------- Fachliche Prüfungen ----------

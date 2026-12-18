@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import timesheet.auth.ForbiddenException;
+import timesheet.auth.TooManyAttemptsException;
 import timesheet.auth.UnauthorizedException;
 import timesheet.db.DataAccessException;
 import timesheet.web.Dtos.ErrorDto;
@@ -41,6 +42,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ErrorDto forbidden(ForbiddenException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorDto tooMany(TooManyAttemptsException e) {
         return new ErrorDto(e.getMessage());
     }
 
