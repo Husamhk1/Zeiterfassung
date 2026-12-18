@@ -1,0 +1,221 @@
+# Zeiterfassung
+
+Web-Anwendung zur Arbeitszeiterfassung: **Spring Boot** (REST-API, Java 17) mit **SQLite**
+und einer **React**-Oberfläche.
+
+Funktionen:
+- **Konten mit Rollen:** Jeder kann sich registrieren. **Admins** (mit Admin-Code) sehen und verwalten alle Daten,
+  **Mitarbeiter** sehen, buchen, ändern, löschen und exportieren nur ihre eigenen Zeiten und dürfen neue
+  Projekte anlegen – Projekte ändern oder löschen dürfen nur Admins
+- **Projekte Mitarbeitern zuordnen:** Projekte ohne Zuordnung sind für alle offen. Sind Mitarbeiter zugeordnet,
+  können nur diese (und Admins) darauf buchen. Alte Buchungen bleiben beim Entfernen erhalten
+- Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
+  die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
+- Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
+- Buchungen bearbeiten und löschen
+- **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
+  (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)
+- Mitarbeiter und Projekte anlegen, bearbeiten und löschen
+
+## Voraussetzungen
+
+- Java 17 oder neuer
+- Maven 3.8+
+- Node.js 18+ (nur für die Oberfläche)
+
+## Starten
+
+### Variante A: alles über Spring Boot (ein Server)
+
+```bash
+cd frontend
+npm install
+npm run build          # baut die Oberfläche nach src/main/resources/static
+cd ..
+mvn spring-boot:run
+```
+
+Dann im Browser öffnen: **http://localhost:8080**
+
+### Variante B: Entwicklung mit automatischem Neuladen
+
+Zwei Terminals:
+
+```bash
+# Terminal 1 – Backend
+mvn spring-boot:run
+
+# Terminal 2 – Oberfläche
+cd frontend
+npm install
+npm run dev
+```
+
+Dann im Browser öffnen: **http://localhost:5173** (Anfragen an `/api` werden automatisch an Port 8080 weitergeleitet).
+
+### Admin-Code festlegen (wichtig!)
+
+Wer sich mit dem Admin-Code registriert, bekommt Zugriff auf **alle** Daten. Ohne Code ist die Admin-Registrierung
+abgeschaltet. Den Code am besten nicht in eine Datei schreiben, sondern beim Start setzen:
+
+```bash
+# Linux/macOS
+ZEITERFASSUNG_ADMIN_CODE='ein-langer-geheimer-code' mvn spring-boot:run
+
+# Windows PowerShell
+$env:ZEITERFASSUNG_ADMIN_CODE = 'ein-langer-geheimer-code'; mvn spring-boot:run
+```
+
+Danach registriert sich der/die Vorgesetzte unter „Konto erstellen“, setzt den Haken
+„Ich bin Vorgesetzte/r“ und gibt den Code ein. Alle anderen registrieren sich ohne Code als Mitarbeiter.
+**Rollen ändern geht nur mit dem Admin-Code** – er wird bei jeder Änderung abgefragt:
+- Admins ändern Rollen im Menüpunkt **Mitarbeiter** (Spalte „Rolle“) oder unter **Benutzer & Rechte**.
+- Mitarbeiter können unter **Mein Konto** mit dem Code selbst Admin werden.
+- Nach 5 falschen Codes ist Rollen ändern für dieses Konto 15 Minuten gesperrt.
+- Der letzte Admin kann nicht herabgestuft werden.
+
+### Beispieldaten
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.arguments=--zeiterfassung.demo=true
+```
+
+legt beim ersten Start zwei Mitarbeiter, zwei Projekte und drei Buchungen an (nur wenn die Datenbank leer ist),
+dazu zwei Demo-Konten: `max.mustermann@example.com` (Admin) und `erika.musterfrau@example.com` (Mitarbeiterin),
+beide mit dem Passwort `demo-passwort`. **Nur zum Ausprobieren – nicht im echten Betrieb verwenden.**
+
+### Tests
+
+```bash
+mvn test
+```
+
+## Logo, Firmenname und Farben anpassen
+
+Das Design ist auf „Muster Firma“ in Dunkelblau eingestellt. So tauschst du es gegen dein Firmen-Branding:
+
+| Was                | Wo                                                                 |
+|--------------------|--------------------------------------------------------------------|
+| Logo               | `frontend/public/logo.svg` ersetzen (SVG oder PNG, quadratisch)    |
+| Browser-Symbol     | `frontend/public/favicon.svg` ersetzen                             |
+| Firmen-/App-Name   | `frontend/src/brand.js` (`company`, `product`, `tagline`)          |
+| Farben Oberfläche  | `frontend/src/styles.css`, Variablen ganz oben (`--brand`, `--accent` …) |
+| Farben PDF/Excel   | `frontend/src/brand.js` (`colors`)                                 |
+| Seitentitel        | `frontend/index.html` (`<title>`)                                  |
+
+Danach `npm run build` im Ordner `frontend` ausführen. Logo und Name erscheinen in der Seitenleiste,
+auf der Anmeldeseite, im Browser-Tab und im Kopf der PDF-Exporte.
+
+## Konfiguration
+
+In `src/main/resources/application.properties`:
+
+| Eigenschaft          | Standard                      | Bedeutung                          |
+|----------------------|-------------------------------|------------------------------------|
+| `zeiterfassung.db`   | `databank/zeiterfassung.db`   | Pfad zur SQLite-Datei              |
+| `zeiterfassung.admin-code` | *(leer)*                | Code für Admin-Registrierung       |
+| `zeiterfassung.login-hours` | `12`                   | Gültigkeit einer Anmeldung (Std.)  |
+| `zeiterfassung.demo` | `false`                       | Beispieldaten beim Start anlegen   |
+| `server.port`        | `8080`                        | Port des Webservers                |
+
+Alles lässt sich auch beim Start überschreiben, z. B. `--zeiterfassung.db=C:\daten\zeit.db`
+oder über die Umgebungsvariable `ZEITERFASSUNG_DB`.
+
+## REST-API
+
+Alle Antworten sind JSON. Fehler kommen als `{"message": "..."}` mit passendem Statuscode
+(400 ungültige Eingabe, 401 nicht angemeldet, 403 keine Berechtigung, 404 nicht gefunden, 409 Konflikt).
+
+Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization: Bearer <token>`.
+
+| Methode | Pfad                         | Beschreibung                                               |
+|---------|------------------------------|------------------------------------------------------------|
+| POST    | `/api/auth/register`         | Konto erstellen (`firstName`, `lastName`, `email`, `password`, optional `adminCode`) → Token |
+| POST    | `/api/auth/login`            | Anmelden (`email`, `password`) → Token                     |
+| POST    | `/api/auth/logout`           | Abmelden (Token wird ungültig)                             |
+| GET     | `/api/auth/me`               | Angemeldeter Benutzer mit Rolle                            |
+| POST    | `/api/auth/password`         | Passwort ändern                                            |
+| GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
+| PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN","adminCode":"…"}` – Code Pflicht; Mitarbeiter nur eigene Rolle; 429 nach 5 Fehlversuchen |
+| DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
+| PUT     | `/api/projects/{id}/members` | Mitarbeiter zuordnen, `{"employeeIds":[1,4]}`; `[]` = für alle offen (nur Admin) |
+
+Rechte: Mitarbeiter sehen in `/api/employees` nur sich selbst und in `/api/time-records` nur eigene Buchungen.
+Mitarbeiter sehen offene und ihnen zugeordnete Projekte (Feld `bookable`) sowie Projekte, auf die sie früher
+gebucht haben (`bookable: false`). **Anlegen** dürfen alle (neue Projekte sind für alle offen);
+**ändern, löschen und zuordnen** dürfen nur Admins. Eigene Buchungen ändern und löschen dürfen alle.
+
+| Aktion                         | Mitarbeiter        | Admin |
+|--------------------------------|--------------------|-------|
+| Zeit buchen                    | nur für sich       | für alle |
+| Buchung ändern                 | nur eigene         | alle  |
+| Buchung löschen                | nur eigene         | alle  |
+| Projekt anlegen                | ✓                  | ✓     |
+| Projekt ändern / löschen       | –                  | ✓     |
+| Mitarbeiter einem Projekt zuordnen | –              | ✓     |
+| Rolle ändern (mit Admin-Code)  | nur eigene         | alle  |
+| Benutzer verwalten / löschen   | –                  | ✓     |
+
+| Methode | Pfad                         | Beschreibung                                               |
+|---------|------------------------------|------------------------------------------------------------|
+| GET     | `/api/employees`             | alle Mitarbeiter                                           |
+| POST    | `/api/employees`             | Mitarbeiter anlegen                                        |
+| GET/PUT/DELETE | `/api/employees/{id}` | lesen / ändern / löschen                                   |
+| GET     | `/api/projects`              | alle Projekte                                              |
+| POST    | `/api/projects`              | Projekt anlegen                                            |
+| GET/PUT/DELETE | `/api/projects/{id}`  | lesen / ändern / löschen                                   |
+| GET     | `/api/time-records`          | Buchungen, Filter: `employeeId`, `projectId`, `from`, `to` |
+| POST    | `/api/time-records`          | Buchung anlegen                                            |
+| GET/PUT/DELETE | `/api/time-records/{id}` | lesen / ändern / löschen                                |
+
+Beispiel für eine Buchung:
+
+```json
+{
+  "employeeId": 1,
+  "projectId": 2,
+  "date": "2026-12-15",
+  "startTime": "08:00",
+  "endTime": "17:00",
+  "breakMinutes": 60,
+  "comment": "Konzept"
+}
+```
+
+Antwort zusätzlich mit `id`, `workMinutes` (hier 480) und `endsNextDay`.
+
+Mitarbeiter und Projekte, die noch Buchungen haben, können nicht gelöscht werden.
+
+## Aufbau
+
+```
+src/main/java/timesheet/
+├── ZeiterfassungApplication.java   Start, Konfiguration, Demo-Daten
+├── auth/                           Konten, Passwort-Hashing (PBKDF2), Anmeldung, Rollen
+├── web/                            REST-Controller, Anmelde-Prüfung, JSON-Objekte, Fehlerbehandlung
+├── dao/                            Datenbankzugriff (JDBC)
+├── model/                          Employee, Project, TimeRecord (mit Validierung)
+└── db/                             Verbindung + Schema (src/main/resources/schema.sql)
+
+frontend/src/
+├── App.jsx                         Reiter und Laden der Stammdaten
+├── api.js                          Aufrufe der REST-API
+├── format.js                       Datum/Stunden formatieren
+├── export.js                       Excel- (exceljs) und PDF-Export (jsPDF)
+└── components/
+    ├── TimeRecordForm.jsx          Formular Zeit buchen / bearbeiten
+    ├── RecordsView.jsx             Buchungsliste mit Filter und Summen
+    ├── MasterDataView.jsx          Mitarbeiter- und Projektverwaltung
+    ├── ProjectsView.jsx            Projekte inkl. Mitarbeiter-Zuordnung
+    ├── AuthPage.jsx                Anmelden / Konto erstellen
+    ├── UsersView.jsx               Benutzerkonten und Rollen (Admin)
+    └── AccountView.jsx             Mein Konto, Passwort ändern
+```
+
+## Nächste Schritte
+
+- E-Mail-Bestätigung bei der Registrierung und „Passwort vergessen“
+- Schutz gegen viele falsche Anmeldeversuche (Rate-Limit)
+- HTTPS beim Betrieb im Netzwerk (z. B. hinter einem Reverse-Proxy)
+- Abwesenheiten (Urlaub, Krankheit) erfassen – Tabelle `absences` ist vorbereitet
+- Export als CSV/PDF, Überstundenkonto, Wochenansicht
