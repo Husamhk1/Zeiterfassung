@@ -476,3 +476,15 @@ td.muted { min-width: 140px; }
 @media (max-width: 860px) {
   .day-list li.has-actions { grid-template-columns: 1fr auto auto; }
 }
+
+/* ---------- Umschalter in der Grafik ---------- */
+.chart-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--line-soft); border-radius: 8px; padding: 3px; }
+.seg-btn {
+  border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--muted);
+  padding: 5px 11px; border-radius: 6px; cursor: pointer;
+}
+.seg-btn:hover { color: var(--ink); }
+.seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(31, 32, 35, 0.12), inset 0 -2px 0 var(--accent); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chart-stats.is-loading { opacity: 0.5; }

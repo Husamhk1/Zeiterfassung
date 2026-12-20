@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { recordsApi } from '../api.js';
-import { currentMonth, formatDate, formatMinutes, monthRange } from '../format.js';
+import { currentMonth, formatAmount, formatDate, formatMinutes, monthRange } from '../format.js';
 import TimeRecordForm from './TimeRecordForm.jsx';
 import Notice from './Notice.jsx';
 import { exportExcel, exportPdf } from '../export.js';
@@ -21,6 +21,23 @@ export default function RecordsView({ employees, projects, isAdmin }) {
 
   const [prevRecords, setPrevRecords] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Anzeige-Einheit für geleistete Zeit: Stunden oder Tage (8 h); wird im Browser gemerkt
+  const [unit, setUnitState] = useState(() => {
+    try {
+      return localStorage.getItem('zeiterfassung.unit') === 'days' ? 'days' : 'hours';
+    } catch {
+      return 'hours';
+    }
+  });
+  const setUnit = (u) => {
+    setUnitState(u);
+    try {
+      localStorage.setItem('zeiterfassung.unit', u);
+    } catch {
+      /* egal */
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,6 +51,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
       ]);
       setRecords(now);
       setPrevRecords(prev);
+      setReloadKey((k) => k + 1);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -153,7 +171,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
       <div className="summary">
         <div className="stat">
           <span className="stat-label">Summe</span>
-          <span className="stat-value">{formatMinutes(total)}</span>
+          <span className="stat-value">{formatAmount(total, unit)}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Buchungen</span>
@@ -175,14 +193,24 @@ export default function RecordsView({ employees, projects, isAdmin }) {
             {perEmployee.map(([id, min]) => (
               <li key={id}>
                 <span>{employeeName(id)}</span>
-                <strong>{formatMinutes(min)}</strong>
+                <strong>{formatAmount(min, unit)}</strong>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {month && <HoursComparisonChart month={month} current={records} previous={prevRecords} loading={loading} />}
+      {month && (
+        <HoursComparisonChart
+          month={month}
+          current={records}
+          previous={prevRecords}
+          loading={loading}
+          filters={{ employeeId, projectId, reloadKey }}
+          unit={unit}
+          onUnitChange={setUnit}
+        />
+      )}
 
       {records.length === 0 ? (
         <p className="empty">Keine Buchungen für diese Auswahl.</p>
