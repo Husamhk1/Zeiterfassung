@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CornerDownRight } from 'lucide-react';
+import { AlertTriangle, CornerDownRight, Pencil, Trash2 } from 'lucide-react';
 import { recordsApi } from '../api.js';
 import { formatMinutes, previewMinutes, todayIso, formatDate } from '../format.js';
 import Notice from './Notice.jsx';
@@ -55,6 +55,11 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   const [busy, setBusy] = useState(false);
   const [dayRecords, setDayRecords] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
+  // Buchung, die über die Tagesübersicht zum Bearbeiten geladen wurde (nur im Modus „Neu buchen“)
+  const [editing, setEditing] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [dayInfo, setDayInfo] = useState(null);
+  const editId = initial?.id ?? editing?.id ?? null;
 
   const employeeId = Number(fixedEmployeeId ?? form.employeeId);
 
@@ -86,21 +91,24 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   const minutes = previewMinutes(form.startTime, form.endTime, form.breakMinutes);
   const nextDay = form.startTime && form.endTime && form.endTime <= form.startTime;
 
-  const others = dayRecords.filter((r) => r.id !== initial?.id);
+  const others = dayRecords.filter((r) => r.id !== editId);
   const projectLabel = (id) => {
     const p = projects.find((x) => x.id === id);
     return p ? `${p.projectNumber} – ${p.projectName}` : `Projekt #${id}`;
   };
+  // Angezeigte Liste: im Modus „Neu buchen“ alle Buchungen des Tages (auch die gerade bearbeitete),
+  // beim Bearbeiten aus der Buchungsliste nur die übrigen
+  const shown = initial ? others : dayRecords;
   const day = useMemo(() => {
     const gaps = [];
-    for (let i = 1; i < others.length; i++) {
-      const prevEnd = Math.max(...others.slice(0, i).map((r) => r.end));
-      if (others[i].start > prevEnd) gaps.push({ from: prevEnd, to: others[i].start });
+    for (let i = 1; i < shown.length; i++) {
+      const prevEnd = Math.max(...shown.slice(0, i).map((r) => r.end));
+      if (shown[i].start > prevEnd) gaps.push({ from: prevEnd, to: shown[i].start });
     }
     const total = others.filter((r) => r.date === form.date).reduce((sum, r) => sum + r.workMinutes, 0);
     const lastEnd = others.length ? Math.max(...others.map((r) => r.end)) : null;
     return { gaps, total, lastEnd };
-  }, [others, form.date]);
+  }, [others, shown, form.date]);
 
   let overlap = null;
   if (/^\d{1,2}:\d{2}$/.test(form.startTime || '') && /^\d{1,2}:\d{2}$/.test(form.endTime || '')) {
@@ -108,6 +116,44 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     let e0 = toMin(form.endTime);
     if (e0 <= s0) e0 += 1440;
     overlap = others.find((r) => r.start < e0 && r.end > s0) || null;
+  }
+
+  function editFromDay(r) {
+    setError(null);
+    setDayInfo(null);
+    setConfirmDelete(null);
+    setEditing(r);
+    setForm({
+      employeeId: r.employeeId,
+      projectId: r.projectId,
+      date: r.date,
+      startTime: r.startTime,
+      endTime: r.endTime,
+      breakMinutes: r.breakMinutes,
+      comment: r.comment ?? '',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setError(null);
+    const fresh = emptyRecord(employees, projects, Number(fixedEmployeeId ?? form.employeeId));
+    setForm({ ...fresh, employeeId: fixedEmployeeId ?? form.employeeId, date: form.date });
+  }
+
+  async function deleteFromDay(r) {
+    setError(null);
+    try {
+      await recordsApi.remove(r.id);
+      setDayInfo(`Buchung ${r.startTime}–${r.endTime} gelöscht.`);
+      if (editing?.id === r.id) setEditing(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setConfirmDelete(null);
+    }
   }
 
   function continueAfterLast() {
@@ -131,9 +177,17 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
       comment: form.comment,
     };
     try {
-      const saved = initial ? await recordsApi.update(initial.id, payload) : await recordsApi.create(payload);
+      const saved = editId ? await recordsApi.update(editId, payload) : await recordsApi.create(payload);
       const emp = employees.find((x) => x.id === saved.employeeId);
       const summary = `${formatMinutes(saved.workMinutes)} für ${emp ? emp.firstName + ' ' + emp.lastName : 'Mitarbeiter'} am ${formatDate(saved.date)}`;
+      if (editing) {
+        // Bearbeitung aus der Tagesübersicht fertig: zurück zu „Neu buchen“
+        setEditing(null);
+        setDayInfo(`Buchung ${saved.startTime}–${saved.endTime} geändert.`);
+        setForm({ ...form, comment: '', startTime: saved.endTime, breakMinutes: 0 });
+        setReloadKey((k) => k + 1);
+        return;
+      }
       if (!initial) {
         // Nächste Buchung direkt im Anschluss vorschlagen – praktisch, wenn der Tag auf mehrere Projekte aufgeteilt wird
         const start = toMin(saved.endTime);
@@ -156,8 +210,17 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   }
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form className={editing ? 'form is-editing' : 'form'} onSubmit={submit}>
       {error && <Notice type="error">{error}</Notice>}
+      {editing && (
+        <div className="editing-banner">
+          <Pencil size={15} aria-hidden="true" />
+          <span>
+            Du bearbeitest die Buchung <strong>{editing.startTime}–{editing.endTime}</strong> ({projectLabel(editing.projectId)}).
+          </span>
+          <button type="button" className="link" onClick={cancelEdit}>Abbrechen</button>
+        </div>
+      )}
 
       <div className={fixedEmployeeId ? 'grid-1' : 'grid-2'}>
         {!fixedEmployeeId && (
@@ -235,7 +298,7 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
             </button>
           )}
           <button type="submit" className="btn primary" disabled={busy || !!overlap}>
-            {busy ? 'Speichern …' : initial ? 'Änderungen speichern' : 'Buchen'}
+            {busy ? 'Speichern …' : editId ? 'Änderungen speichern' : 'Buchen'}
           </button>
         </div>
       </div>
@@ -246,15 +309,25 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
             {initial ? 'Weitere Buchungen am ' : ''}
             {initial ? formatDate(form.date) : `${form.date === todayIso() ? 'Heute' : formatDate(form.date)} bereits gebucht`}
           </h4>
-          {others.length > 0 && <span className="day-total">Summe: <strong>{formatMinutes(day.total)}</strong></span>}
+          {dayRecords.length > 0 && (
+            <span className="day-total">
+              Summe: <strong>{formatMinutes(dayRecords.filter((r) => r.date === form.date).reduce((a, r) => a + r.workMinutes, 0))}</strong>
+            </span>
+          )}
         </div>
-        {others.length === 0 ? (
+        {dayInfo && <p className="day-info small">{dayInfo}</p>}
+        {shown.length === 0 ? (
           <p className="muted small">Noch keine Buchung an diesem Tag.</p>
         ) : (
           <>
             <ul className="day-list">
-              {others.map((r) => (
-                <li key={r.id} className={overlap?.id === r.id ? 'conflict' : ''}>
+              {shown.map((r) => (
+                <li
+                  key={r.id}
+                  className={[overlap?.id === r.id ? 'conflict' : '', editing?.id === r.id ? 'is-edited' : '', !initial ? 'has-actions' : '']
+                    .filter(Boolean)
+                    .join(' ')}
+                >
                   <span className="day-time">
                     {r.startTime}–{r.endTime}
                     {r.date !== form.date && <span className="badge" title="Beginnt am Vortag">Vortag</span>}
@@ -262,6 +335,27 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
                   </span>
                   <span className="day-project">{projectLabel(r.projectId)}</span>
                   <span className="day-hours">{formatMinutes(r.workMinutes)}</span>
+                  {!initial && (
+                    <span className="day-actions">
+                      {confirmDelete === r.id ? (
+                        <>
+                          <button type="button" className="btn small danger" onClick={() => deleteFromDay(r)}>Löschen</button>
+                          <button type="button" className="btn small ghost" onClick={() => setConfirmDelete(null)}>Nein</button>
+                        </>
+                      ) : editing?.id === r.id ? (
+                        <span className="muted small">wird bearbeitet</span>
+                      ) : (
+                        <>
+                          <button type="button" className="icon-action" title="Bearbeiten" aria-label={`Buchung ${r.startTime}–${r.endTime} bearbeiten`} onClick={() => editFromDay(r)}>
+                            <Pencil size={15} />
+                          </button>
+                          <button type="button" className="icon-action danger" title="Löschen" aria-label={`Buchung ${r.startTime}–${r.endTime} löschen`} onClick={() => setConfirmDelete(r.id)}>
+                            <Trash2 size={15} />
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -270,7 +364,7 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
                 Lücke: {day.gaps.map((g) => `${toTime(g.from)}–${toTime(g.to)}`).join(', ')}
               </p>
             )}
-            {!initial && day.lastEnd != null && day.lastEnd < 1440 && toMin(form.startTime) !== day.lastEnd && (
+            {!editId && day.lastEnd != null && day.lastEnd < 1440 && toMin(form.startTime) !== day.lastEnd && (
               <button type="button" className="btn small ghost with-icon" onClick={continueAfterLast}>
                 <CornerDownRight size={15} /> Anschließend buchen (ab {toTime(day.lastEnd)})
               </button>
