@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Bean;
 import timesheet.auth.AuthService;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.ProjectDao;
+import timesheet.dao.RoleRequestDao;
 import timesheet.dao.TimeRecordDao;
 import timesheet.dao.UserDao;
 import timesheet.db.Database;
@@ -62,6 +63,11 @@ public class ZeiterfassungApplication {
     @Bean
     public UserDao userDao(Database db) {
         return new UserDao(db);
+    }
+
+    @Bean
+    public RoleRequestDao roleRequestDao(Database db) {
+        return new RoleRequestDao(db);
     }
 
     /**

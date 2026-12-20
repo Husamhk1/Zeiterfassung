@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { usersApi } from '../api.js';
 import Notice from './Notice.jsx';
 import RoleChangeDialog from './RoleChangeDialog.jsx';
+import RoleRequestsPanel from './RoleRequestsPanel.jsx';
 
 /** Benutzerkonten verwalten (nur Admins): Rolle ändern, Konto löschen. */
-export default function UsersView({ me, employees, onMeChanged }) {
+export default function UsersView({ me, employees, onMeChanged, requests = [], onRequestsChanged }) {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState(null);
   const [info, setInfo] = useState(null);
@@ -59,6 +60,13 @@ export default function UsersView({ me, employees, onMeChanged }) {
         Admins sehen und bearbeiten alle Daten. Mitarbeiter sehen nur ihre eigenen Buchungen.
         Jede Rollenänderung muss mit dem Admin-Code bestätigt werden.
       </p>
+      <RoleRequestsPanel
+        requests={requests}
+        onChanged={() => {
+          load();
+          onRequestsChanged?.();
+        }}
+      />
       {error && <Notice type="error">{error}</Notice>}
       {info && <Notice type="success">{info}</Notice>}
       <div className="table-wrap">

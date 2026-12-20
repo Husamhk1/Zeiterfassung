@@ -72,6 +72,10 @@ Danach registriert sich der/die Vorgesetzte unter „Konto erstellen“, setzt d
 - Admins ändern Rollen im Menüpunkt **Mitarbeiter** (Spalte „Rolle“) oder unter **Benutzer & Rechte**.
 - Mitarbeiter können unter **Mein Konto** mit dem Code selbst Admin werden.
 - Nach 5 falschen Codes ist Rollen ändern für dieses Konto 15 Minuten gesperrt.
+- Ohne Code: Mitarbeiter können unter **Mein Konto** Admin-Rechte **anfordern** (optional mit Begründung).
+  Admins sehen offene Anfragen als Zähler im Menü und unter **Benutzer & Rechte** und können sie genehmigen
+  (mit Admin-Code) oder ablehnen. Der Code wird dabei nie an den Mitarbeiter weitergegeben – es gibt keinen
+  E-Mail- oder SMS-Versand.
 - Der letzte Admin kann nicht herabgestuft werden.
 
 ### Beispieldaten
@@ -138,6 +142,11 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 | GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
 | PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN","adminCode":"…"}` – Code Pflicht; Mitarbeiter nur eigene Rolle; 429 nach 5 Fehlversuchen |
 | DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
+| POST    | `/api/role-requests`         | Admin-Rechte anfordern, `{"reason":"…"}` (Mitarbeiter)     |
+| GET / DELETE | `/api/role-requests/mine` | eigene Anfrage ansehen / zurückziehen                     |
+| GET     | `/api/role-requests`         | offene Anfragen (nur Admin)                                |
+| POST    | `/api/role-requests/{id}/approve` | genehmigen, `{"adminCode":"…"}` (nur Admin)           |
+| POST    | `/api/role-requests/{id}/reject`  | ablehnen (nur Admin)                                  |
 | PUT     | `/api/projects/{id}/members` | Mitarbeiter zuordnen, `{"employeeIds":[1,4]}`; `[]` = für alle offen (nur Admin) |
 
 Rechte: Mitarbeiter sehen in `/api/employees` nur sich selbst und in `/api/time-records` nur eigene Buchungen.
@@ -154,6 +163,8 @@ gebucht haben (`bookable: false`). **Anlegen** dürfen alle (neue Projekte sind 
 | Projekt ändern / löschen       | –                  | ✓     |
 | Mitarbeiter einem Projekt zuordnen | –              | ✓     |
 | Rolle ändern (mit Admin-Code)  | nur eigene         | alle  |
+| Admin-Rechte anfordern         | ✓                  | –     |
+| Anfragen genehmigen / ablehnen | –                  | ✓ (genehmigen mit Code) |
 | Benutzer verwalten / löschen   | –                  | ✓     |
 
 | Methode | Pfad                         | Beschreibung                                               |
