@@ -58,7 +58,7 @@ export default function AuthPage({ onLoggedIn, message }) {
   return (
     <div className="auth-split">
       <section className="auth-hero" aria-hidden="true">
-        <BrandMark size={52} inverted large />
+        <BrandMark height={96} inverted large />
         <div className="auth-hero-body">
           <h2>{BRAND.tagline}</h2>
           <ul className="auth-features">
@@ -79,7 +79,7 @@ export default function AuthPage({ onLoggedIn, message }) {
       <div className="auth-panel">
       <div className="auth-card">
         <div className="auth-mobile-brand">
-          <BrandMark size={40} />
+          <BrandMark height={56} />
         </div>
         <h1 className="auth-title">{mode === 'login' ? 'Willkommen zurück' : 'Konto erstellen'}</h1>
         <p className="auth-subtitle">

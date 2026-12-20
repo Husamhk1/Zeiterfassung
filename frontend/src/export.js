@@ -71,7 +71,7 @@ export async function exportExcel(records, names, filter) {
 
   ws.mergeCells('A1:I1');
   ws.getCell('A1').value = `${BRAND.company} · ${title}`;
-  ws.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FF16325C' } };
+  ws.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FF1F2023' } };
   ws.mergeCells('A2:I2');
   ws.getCell('A2').value = `Erstellt am ${new Date().toLocaleDateString('de-DE')} · ${records.length} Buchungen`;
   ws.getCell('A2').font = { color: { argb: 'FF666666' } };
@@ -80,7 +80,7 @@ export async function exportExcel(records, names, filter) {
   header.values = ['Datum', 'Mitarbeiter', 'Projekt', 'Beginn', 'Ende', 'Pause (Min.)', 'Arbeitszeit', 'Stunden', 'Kommentar'];
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   header.eachCell((c) => {
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF16325C' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2023' } };
     c.alignment = { vertical: 'middle' };
   });
 
@@ -153,23 +153,23 @@ export async function exportPdf(records, names, filter) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // Briefkopf: Logo, Firmenname, blaue Linie
+  // Briefkopf: Firmenlogo links, Produktname rechts, orange Linie
   const logo = await logoAsPng();
-  let textX = 14;
   if (logo) {
-    doc.addImage(logo, 'PNG', 14, 9, 13, 13);
-    textX = 30;
+    const h = 15;
+    doc.addImage(logo.data, 'PNG', 14, 7, h * logo.ratio, h);
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(...accent);
+    doc.text(BRAND.company, 14, 16);
   }
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(...accent);
-  doc.text(BRAND.company, textX, 14.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(100);
-  doc.text(BRAND.product, textX, 19.5);
-  doc.setDrawColor(...accent);
-  doc.setLineWidth(0.6);
+  doc.text(BRAND.product, pageWidth - 14, 17, { align: 'right' });
+  doc.setDrawColor(...BRAND.colors.accent);
+  doc.setLineWidth(0.8);
   doc.line(14, 25, pageWidth - 14, 25);
 
   doc.setFont('helvetica', 'bold');
