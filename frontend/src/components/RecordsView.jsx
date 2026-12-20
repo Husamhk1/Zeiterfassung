@@ -4,6 +4,7 @@ import { currentMonth, formatDate, formatMinutes, monthRange } from '../format.j
 import TimeRecordForm from './TimeRecordForm.jsx';
 import Notice from './Notice.jsx';
 import { exportExcel, exportPdf } from '../export.js';
+import HoursComparisonChart from './HoursComparisonChart.jsx';
 import { Pencil, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 
 /** Liste der Buchungen mit Filter, Summen, Bearbeiten und Löschen. */
@@ -18,13 +19,26 @@ export default function RecordsView({ employees, projects, isAdmin }) {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [exporting, setExporting] = useState(null);
 
+  const [prevRecords, setPrevRecords] = useState([]);
+  const [loading, setLoading] = useState(false);
+
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const range = month ? monthRange(month) : {};
-      setRecords(await recordsApi.list({ employeeId, projectId, ...range }));
+      // Gleicher Monat im Vorjahr, mit denselben Filtern – für die Vergleichsgrafik
+      const prevMonth = month ? `${Number(month.slice(0, 4)) - 1}${month.slice(4)}` : null;
+      const [now, prev] = await Promise.all([
+        recordsApi.list({ employeeId, projectId, ...range }),
+        prevMonth ? recordsApi.list({ employeeId, projectId, ...monthRange(prevMonth) }) : Promise.resolve([]),
+      ]);
+      setRecords(now);
+      setPrevRecords(prev);
       setError(null);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [employeeId, projectId, month]);
 
@@ -167,6 +181,8 @@ export default function RecordsView({ employees, projects, isAdmin }) {
           </ul>
         )}
       </div>
+
+      {month && <HoursComparisonChart month={month} current={records} previous={prevRecords} loading={loading} />}
 
       {records.length === 0 ? (
         <p className="empty">Keine Buchungen für diese Auswahl.</p>

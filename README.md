@@ -12,10 +12,13 @@ Funktionen:
 - Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
   die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
 - **Tag auf mehrere Projekte/Kunden aufteilen:** beliebig viele Buchungen pro Tag; unter dem Formular zeigt die
-  **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken, „Anschließend buchen“ setzt den Beginn auf
-  das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
+  **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken; jede Buchung lässt sich dort direkt
+  **bearbeiten oder löschen**. „Anschließend buchen“ setzt den Beginn auf das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
   aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
+- **Grafik „Geleistete Stunden im Vergleich zum Vorjahr“:** kumulierter Verlauf des gewählten Monats gegenüber
+  demselben Monat im Vorjahr (mit denselben Filtern), Summen und Differenz (im laufenden Monat bis zum heutigen Tag),
+  Werte pro Tag beim Überfahren, umschaltbar auf eine Tabelle
 - Buchungen bearbeiten und löschen
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
   (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)
@@ -221,6 +224,7 @@ frontend/src/
 └── components/
     ├── TimeRecordForm.jsx          Formular Zeit buchen / bearbeiten
     ├── RecordsView.jsx             Buchungsliste mit Filter und Summen
+    ├── HoursComparisonChart.jsx    Grafik: Stunden im Vergleich zum Vorjahr
     ├── MasterDataView.jsx          Mitarbeiter- und Projektverwaltung
     ├── ProjectsView.jsx            Projekte inkl. Mitarbeiter-Zuordnung
     ├── AuthPage.jsx                Anmelden / Konto erstellen

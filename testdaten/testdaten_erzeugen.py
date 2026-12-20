@@ -58,28 +58,32 @@ comments={'PRJ-101':['Startseite umgesetzt','Abstimmung mit Agentur','CMS-Schulu
  'PRJ-103':['Teammeeting','Weiterbildung','Monatsabschluss','Planung Q1',''],
  'PRJ-104':['Wartung Anlage 3','Störung behoben','Kundentermin vor Ort','Ersatzteil eingebaut',''],
  'PRJ-105':['Prototyp Formulare','Usability-Test','Offline-Modus','Code-Review','']}
-holidays={dt.date(2026,12,24),dt.date(2026,12,25),dt.date(2026,12,26),dt.date(2026,11,1)}
-d=dt.date(2026,11,2); end=dt.date(2026,12,18); n=0
-while d<=end:
-    if d.weekday()<5 and d not in holidays:
-        for fn in ['Clara','Markus','Tom','Lea','Jonas','Sara','Nina']:
-            if random.random()<0.06: continue  # Urlaub/krank
-            if fn=='Nina' and d.weekday() not in (1,3): continue  # Werkstudentin: Di + Do
-            start=dt.datetime.combine(d,dt.time(random.choice([7,7,8,8,8,9]),random.choice([0,15,30,45])))
-            hours=4 if fn=='Nina' else random.choice([7.5,8,8,8.5,9])
-            brk=0 if fn=='Nina' else random.choice([30,30,45,60])
-            # manche Tage auf zwei Projekte aufteilen
-            parts=[hours] if random.random()<0.65 or fn=='Nina' else [round(hours*0.5*2)/2, hours-round(hours*0.5*2)/2]
-            t=start; used=set()
-            for i,h in enumerate(parts):
-                opts=[p for p in allowed(fn) if p not in used]; proj=random.choice(opts); used.add(proj)
-                b=brk if i==len(parts)-1 or len(parts)==1 else 0
-                if len(parts)==2 and i==0: b=0
-                e=t+dt.timedelta(hours=h, minutes=(brk if (len(parts)==1 or i==1) else 0))
-                c.execute("INSERT INTO time_records (employee_id,project_id,start_time,end_time,break_minutes,comment) VALUES (?,?,?,?,?,?)",
-                          (eid[fn],pid[proj],t.strftime(F),e.strftime(F),brk if (len(parts)==1 or i==1) else 0,random.choice(comments[proj]) or None)); n+=1
-                t=e
-    d+=dt.timedelta(days=1)
+holidays={dt.date(2026,12,24),dt.date(2026,12,25),dt.date(2026,12,26),dt.date(2026,11,1),
+          dt.date(2025,12,24),dt.date(2025,12,25),dt.date(2025,12,26),dt.date(2025,12,31)}
+n=0
+# Vorjahr (Nov.–Dez. 2025, ganzer Dezember) für den Vergleich in der Grafik, und das aktuelle Jahr bis 18.12.2026
+for d, end in [(dt.date(2025,11,3), dt.date(2025,12,31)), (dt.date(2026,11,2), dt.date(2026,12,18))]:
+  while d<=end:
+      if d.weekday()<5 and d not in holidays:
+          for fn in ['Clara','Markus','Tom','Lea','Jonas','Sara','Nina']:
+              if d.year==2025 and fn in ('Sara','Nina'): continue  # 2025 noch nicht im Team
+              if random.random()<0.06: continue  # Urlaub/krank
+              if fn=='Nina' and d.weekday() not in (1,3): continue  # Werkstudentin: Di + Do
+              start=dt.datetime.combine(d,dt.time(random.choice([7,7,8,8,8,9]),random.choice([0,15,30,45])))
+              hours=4 if fn=='Nina' else random.choice([7.5,8,8,8.5,9])
+              brk=0 if fn=='Nina' else random.choice([30,30,45,60])
+              # manche Tage auf zwei Projekte aufteilen
+              parts=[hours] if random.random()<0.65 or fn=='Nina' else [round(hours*0.5*2)/2, hours-round(hours*0.5*2)/2]
+              t=start; used=set()
+              for i,h in enumerate(parts):
+                  opts=[p for p in allowed(fn) if p not in used]; proj=random.choice(opts); used.add(proj)
+                  b=brk if i==len(parts)-1 or len(parts)==1 else 0
+                  if len(parts)==2 and i==0: b=0
+                  e=t+dt.timedelta(hours=h, minutes=(brk if (len(parts)==1 or i==1) else 0))
+                  c.execute("INSERT INTO time_records (employee_id,project_id,start_time,end_time,break_minutes,comment) VALUES (?,?,?,?,?,?)",
+                            (eid[fn],pid[proj],t.strftime(F),e.strftime(F),brk if (len(parts)==1 or i==1) else 0,random.choice(comments[proj]) or None)); n+=1
+                  t=e
+      d+=dt.timedelta(days=1)
 # zwei Nachtschichten (Störungsdienst)
 for day in (dt.date(2026,12,9),dt.date(2026,12,15)):
     s=dt.datetime.combine(day,dt.time(22,0)); e=s+dt.timedelta(hours=8)
