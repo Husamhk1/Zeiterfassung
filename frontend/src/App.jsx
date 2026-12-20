@@ -110,7 +110,7 @@ export default function App() {
   if (checking) {
     return (
       <div className="loading-screen">
-        <BrandMark size={44} />
+        <BrandMark height={56} />
       </div>
     );
   }
@@ -143,7 +143,7 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <BrandMark size={38} inverted />
+          <BrandMark height={66} inverted />
         </div>
         <nav className="side-nav" aria-label="Hauptnavigation">
           {tabs.map((t) => {
@@ -175,7 +175,7 @@ export default function App() {
 
       {/* Kopfzeile nur auf dem Handy */}
       <header className="mobile-header">
-        <BrandMark size={30} />
+        <BrandMark height={34} showProduct={false} />
         <button className="icon-btn dark" onClick={logout} aria-label="Abmelden">
           <LogOut size={20} />
         </button>

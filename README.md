@@ -92,19 +92,19 @@ mvn test
 
 ## Logo, Firmenname und Farben anpassen
 
-Das Design ist auf „Muster Firma“ in Dunkelblau eingestellt. So tauschst du es gegen dein Firmen-Branding:
+Das Design ist auf **TRADUI Technologies** eingestellt (Anthrazit `#1f2023` und Orange `#f29327` aus dem Logo).
 
 | Was                | Wo                                                                 |
 |--------------------|--------------------------------------------------------------------|
-| Logo               | `frontend/public/logo.svg` ersetzen (SVG oder PNG, quadratisch)    |
-| Browser-Symbol     | `frontend/public/favicon.svg` ersetzen                             |
+| Logo (helle Flächen, PDF) | `frontend/public/logo.png`                                  |
+| Logo für dunkle Seitenleiste | `frontend/public/logo-hell.png` (weiße Schrift)          |
+| Bildzeichen / Browser-Symbol | `frontend/public/logo-icon.png`, `frontend/public/favicon.png` |
 | Firmen-/App-Name   | `frontend/src/brand.js` (`company`, `product`, `tagline`)          |
 | Farben Oberfläche  | `frontend/src/styles.css`, Variablen ganz oben (`--brand`, `--accent` …) |
 | Farben PDF/Excel   | `frontend/src/brand.js` (`colors`)                                 |
 | Seitentitel        | `frontend/index.html` (`<title>`)                                  |
 
-Danach `npm run build` im Ordner `frontend` ausführen. Logo und Name erscheinen in der Seitenleiste,
-auf der Anmeldeseite, im Browser-Tab und im Kopf der PDF-Exporte.
+Zum Austauschen die Dateien mit gleichem Namen ersetzen und danach `npm run build` im Ordner `frontend` ausführen.
 
 ## Konfiguration
 

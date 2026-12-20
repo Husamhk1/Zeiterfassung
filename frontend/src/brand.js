@@ -1,39 +1,45 @@
 // Firmen-Branding an einer Stelle.
 // - Name und Farben hier ändern.
-// - Logo: Datei frontend/public/logo.svg durch das eigene Logo ersetzen
-//   (SVG oder PNG; bei PNG den Pfad unten anpassen, z. B. '/logo.png').
-//   Für das Browser-Symbol (Favicon) zusätzlich frontend/public/favicon.svg ersetzen.
-// Die Farben für die Oberfläche stehen als CSS-Variablen am Anfang von styles.css.
+// - Logos liegen in frontend/public/:
+//     logo.png       Original (für helle Flächen, PDF)
+//     logo-hell.png  helle Variante mit weißer Schrift (für die dunkle Seitenleiste)
+//     logo-icon.png  nur das Bildzeichen (quadratisch)
+//     favicon.png    Symbol im Browser-Tab
+//   Zum Austauschen einfach die Dateien mit gleichem Namen ersetzen.
+// Die Farben der Oberfläche stehen als CSS-Variablen am Anfang von styles.css.
 
 export const BRAND = {
-  company: 'Muster Firma',
+  company: 'TRADUI Technologies',
   product: 'Zeiterfassung',
   tagline: 'Arbeitszeiten einfach erfassen, auswerten und exportieren.',
-  logoSrc: '/logo.svg',
+  logoSrc: '/logo.png',
+  logoLightSrc: '/logo-hell.png',
+  iconSrc: '/logo-icon.png',
   colors: {
-    primary: [22, 50, 92], // #16325c – Dunkelblau
-    accent: [31, 78, 140], // #1f4e8c
-    soft: [232, 238, 247], // #e8eef7
+    primary: [31, 32, 35], // #1f2023 – Anthrazit (Schrift im Logo)
+    accent: [242, 147, 39], // #f29327 – Orange (TECHNOLOGIES)
+    soft: [253, 241, 227], // #fdf1e3 – helles Orange
   },
 };
 
 let logoPngPromise = null;
 
 /**
- * Logo als PNG-Daten-URL (für den PDF-Export). Wird einmal erzeugt und gemerkt.
+ * Logo als PNG-Daten-URL mit Seitenverhältnis (für den PDF-Export). Wird einmal erzeugt und gemerkt.
  * Liefert null, wenn das Logo nicht geladen werden kann – der Export funktioniert dann ohne Logo.
  */
-export function logoAsPng(size = 256) {
+export function logoAsPng(maxWidth = 900) {
   if (!logoPngPromise) {
     logoPngPromise = new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
         try {
+          const scale = Math.min(1, maxWidth / img.naturalWidth);
           const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          canvas.getContext('2d').drawImage(img, 0, 0, size, size);
-          resolve(canvas.toDataURL('image/png'));
+          canvas.width = Math.round(img.naturalWidth * scale);
+          canvas.height = Math.round(img.naturalHeight * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve({ data: canvas.toDataURL('image/png'), ratio: canvas.width / canvas.height });
         } catch {
           resolve(null);
         }
