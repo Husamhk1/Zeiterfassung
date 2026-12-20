@@ -85,6 +85,16 @@ export const usersApi = {
   remove: (id) => request('DELETE', `/api/users/${id}`),
 };
 
+/** Anfragen nach Admin-Rechten (nur in der App, ohne E-Mail/SMS). */
+export const roleRequestsApi = {
+  create: (reason) => request('POST', '/api/role-requests', { reason }),
+  mine: () => request('GET', '/api/role-requests/mine'),
+  withdraw: () => request('DELETE', '/api/role-requests/mine'),
+  pending: () => request('GET', '/api/role-requests'),
+  approve: (id, adminCode) => request('POST', `/api/role-requests/${id}/approve`, { adminCode }),
+  reject: (id) => request('POST', `/api/role-requests/${id}/reject`),
+};
+
 export const authApi = {
   async login(email, password) {
     const res = await request('POST', '/api/auth/login', { email, password });

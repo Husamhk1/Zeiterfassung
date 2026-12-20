@@ -377,3 +377,29 @@ td.muted { min-width: 140px; }
 .modal-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .modal-text { margin: 0; color: #33445c; font-size: 14px; line-height: 1.55; }
 .modal .notice { margin-bottom: 0; }
+
+/* ---------- Anfragen nach Admin-Rechten ---------- */
+.nav-count {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px;
+  background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 800;
+  display: inline-grid; place-items: center;
+}
+.bottom-icon { position: relative; display: inline-flex; }
+.nav-dot { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; }
+.requests-panel {
+  border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: var(--radius);
+  padding: 16px 18px; margin-bottom: 20px;
+}
+.requests-panel h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.requests-panel h3 svg { color: var(--accent-text); }
+.count-badge { background: var(--accent); color: var(--accent-ink); border-radius: 99px; font-size: 12px; padding: 1px 8px; }
+.request-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.request-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 14px;
+}
+.request-text { min-width: 0; }
+.request-reason { margin: 6px 0 0; font-style: italic; color: #3d4048; }
+.request-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); padding: 12px 14px; }
+.request-status p { margin: 0; }

@@ -66,3 +66,19 @@ CREATE TABLE IF NOT EXISTS project_members (
     employee_id INTEGER NOT NULL REFERENCES employees (employee_id) ON DELETE CASCADE,
     PRIMARY KEY (project_id, employee_id)
 );
+
+-- Anfragen von Mitarbeitern nach Admin-Rechten. Ein Admin genehmigt (mit Admin-Code) oder lehnt ab.
+-- status: PENDING = offen, APPROVED = genehmigt, REJECTED = abgelehnt, WITHDRAWN = zurückgezogen
+CREATE TABLE IF NOT EXISTS role_requests (
+    request_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    reason      TEXT,
+    status      TEXT    NOT NULL DEFAULT 'PENDING'
+                CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN')),
+    created_at  TEXT    NOT NULL,
+    decided_at  TEXT,
+    decided_by  INTEGER REFERENCES users (user_id) ON DELETE SET NULL
+);
+
+-- Pro Benutzer höchstens eine offene Anfrage
+CREATE UNIQUE INDEX IF NOT EXISTS idx_role_requests_one_pending ON role_requests (user_id) WHERE status = 'PENDING';

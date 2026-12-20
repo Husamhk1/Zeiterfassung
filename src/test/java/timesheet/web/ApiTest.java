@@ -315,4 +315,60 @@ class ApiTest {
         mvc.perform(as(admin, put("/api/projects/" + projectId + "/members")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"employeeIds\":[999999]}")).andExpect(status().isBadRequest());
     }
+
+    // ---------- Anfragen nach Admin-Rechten ----------
+
+    private int requestAdmin(Account who) throws Exception {
+        String body = mvc.perform(as(who, post("/api/role-requests")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Ich leite Projekt X\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status", is("PENDING")))
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    @Test
+    void anfrageStellenUndVomAdminMitCodeGenehmigen() throws Exception {
+        int id = requestAdmin(anna);
+        // zweite offene Anfrage nicht möglich
+        mvc.perform(as(anna, post("/api/role-requests")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isConflict());
+        mvc.perform(as(anna, get("/api/role-requests/mine"))).andExpect(jsonPath("$.status", is("PENDING")));
+        // Mitarbeiter sehen die Liste nicht und dürfen nicht genehmigen
+        mvc.perform(as(ben, get("/api/role-requests"))).andExpect(status().isForbidden());
+        mvc.perform(as(anna, post("/api/role-requests/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"adminCode\":\"" + ADMIN_CODE + "\"}")).andExpect(status().isForbidden());
+        // Admin sieht die Anfrage; genehmigen nur mit Code
+        mvc.perform(as(admin, get("/api/role-requests")))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].reason").value(org.hamcrest.Matchers.hasItem("Ich leite Projekt X")));
+        mvc.perform(as(admin, post("/api/role-requests/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(as(admin, post("/api/role-requests/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"adminCode\":\"" + ADMIN_CODE + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("APPROVED")));
+        mvc.perform(as(anna, get("/api/auth/me"))).andExpect(jsonPath("$.role", is("ADMIN")));
+        // nicht zweimal entscheiden
+        mvc.perform(as(admin, post("/api/role-requests/" + id + "/reject"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void anfrageAblehnenUndZurueckziehen() throws Exception {
+        int id = requestAdmin(ben);
+        mvc.perform(as(admin, post("/api/role-requests/" + id + "/reject")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("REJECTED")));
+        mvc.perform(as(ben, get("/api/auth/me"))).andExpect(jsonPath("$.role", is("EMPLOYEE")));
+        mvc.perform(as(ben, get("/api/role-requests/mine"))).andExpect(jsonPath("$.status", is("REJECTED")));
+        // neue Anfrage möglich, dann zurückziehen
+        requestAdmin(ben);
+        mvc.perform(as(ben, delete("/api/role-requests/mine"))).andExpect(status().isNoContent());
+        mvc.perform(as(ben, get("/api/role-requests/mine"))).andExpect(jsonPath("$.status", is("WITHDRAWN")));
+        mvc.perform(as(ben, delete("/api/role-requests/mine"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminKannKeineAnfrageStellen() throws Exception {
+        mvc.perform(as(admin, post("/api/role-requests")).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
 }

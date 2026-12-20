@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { authApi, employeesApi, hasToken, projectsApi, setUnauthorizedHandler } from './api.js';
+import { authApi, employeesApi, hasToken, projectsApi, roleRequestsApi, setUnauthorizedHandler } from './api.js';
 import TimeRecordForm from './components/TimeRecordForm.jsx';
 import RecordsView from './components/RecordsView.jsx';
 import UsersView from './components/UsersView.jsx';
@@ -48,6 +48,7 @@ export default function App() {
   const [projects, setProjects] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [roleRequests, setRoleRequests] = useState([]); // offene Anfragen (nur für Admins)
 
   const isAdmin = me?.role === 'ADMIN';
 
@@ -80,10 +81,31 @@ export default function App() {
     }
   }, []);
 
+  const reloadRoleRequests = useCallback(async () => {
+    try {
+      setRoleRequests(await roleRequestsApi.pending());
+    } catch {
+      setRoleRequests([]);
+    }
+  }, []);
+
   // Bei jedem Reiterwechsel neu laden, damit z. B. frisch registrierte Mitarbeiter sofort sichtbar sind
   useEffect(() => {
     if (me) reloadMasterData();
   }, [me, tab, reloadMasterData]);
+
+  // Offene Anfragen für Admins; für alle: Rolle aktualisieren (z. B. nachdem eine Anfrage genehmigt wurde)
+  useEffect(() => {
+    if (!me) return;
+    if (me.role === 'ADMIN') reloadRoleRequests();
+    authApi
+      .me()
+      .then((fresh) => {
+        if (fresh.role !== me.role) setMe(fresh);
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.userId, me?.role, tab]);
 
   /** Nach einer Änderung der eigenen Rolle: Benutzer neu laden, Admin-Reiter ggf. verlassen. */
   const refreshMe = useCallback(async () => {
@@ -157,6 +179,9 @@ export default function App() {
               >
                 <Icon size={18} strokeWidth={2} aria-hidden="true" />
                 <span>{t.label}</span>
+                {t.id === 'users' && roleRequests.length > 0 && (
+                  <span className="nav-count" aria-label={`${roleRequests.length} offene Anfragen`}>{roleRequests.length}</span>
+                )}
               </button>
             );
           })}
@@ -194,6 +219,14 @@ export default function App() {
 
       <main className="content">
         {loadError && <Notice type="error">{loadError}</Notice>}
+        {isAdmin && roleRequests.length > 0 && tab !== 'users' && (
+          <Notice type="info">
+            {roleRequests.length === 1
+              ? `${roleRequests[0].name} hat Admin-Rechte angefordert.`
+              : `${roleRequests.length} offene Anfragen nach Admin-Rechten.`}{' '}
+            <button className="link" onClick={() => setTab('users')}>Jetzt ansehen</button>
+          </Notice>
+        )}
 
         {tab === 'book' && (
           <section className="card narrow">
@@ -237,7 +270,9 @@ export default function App() {
           <ProjectsView isAdmin={isAdmin} projects={projects} employees={employees} onChanged={reloadMasterData} />
         )}
 
-        {tab === 'users' && isAdmin && <UsersView me={me} employees={employees} onMeChanged={refreshMe} />}
+        {tab === 'users' && isAdmin && (
+          <UsersView me={me} employees={employees} onMeChanged={refreshMe} requests={roleRequests} onRequestsChanged={reloadRoleRequests} />
+        )}
 
         {tab === 'account' && <AccountView me={me} onMeChanged={refreshMe} />}
       </main>
@@ -257,7 +292,10 @@ export default function App() {
               aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => selectTab(t.id)}
             >
-              <Icon size={20} aria-hidden="true" />
+              <span className="bottom-icon">
+                <Icon size={20} aria-hidden="true" />
+                {t.id === 'users' && roleRequests.length > 0 && <span className="nav-dot" aria-hidden="true" />}
+              </span>
               <span>{t.short}</span>
             </button>
           );
