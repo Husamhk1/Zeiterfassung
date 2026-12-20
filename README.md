@@ -23,7 +23,11 @@ Funktionen:
     gegen das Vorjahr; die Jahrestabelle zeigt die Werte je Monat
   - **Stunden | Tage:** Anzeige in Stunden oder Arbeitstagen (1 Tag = 8 Stunden), gilt auch für die Summen
     über der Buchungsliste
-  - beide Einstellungen merkt sich der Browser
+  - **Gesamt | Mitarbeiter** (nur Admins): bis zu 3 Mitarbeiter gleichzeitig als eigene Linien vergleichen,
+    per Klick auf die Namen an- und abwählen (durchgezogen = dieses Jahr, gestrichelt = Vorjahr).
+    Mehr als 3 Farben wären bei Farbsehschwäche nicht sicher unterscheidbar. Mitarbeiter sehen weiterhin
+    nur ihre eigenen Stunden.
+  - alle Einstellungen merkt sich der Browser
 - Buchungen bearbeiten und löschen
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
   (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)

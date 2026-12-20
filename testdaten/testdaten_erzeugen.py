@@ -60,11 +60,12 @@ comments={'PRJ-101':['Startseite umgesetzt','Abstimmung mit Agentur','CMS-Schulu
  'PRJ-105':['Prototyp Formulare','Usability-Test','Offline-Modus','Code-Review','']}
 # Bundesweite Feiertage (plus Heiligabend/Silvester frei)
 holidays={dt.date(*d) for d in [
+    (2024,1,1),(2024,3,29),(2024,4,1),(2024,5,1),(2024,5,9),(2024,5,20),(2024,10,3),(2024,12,24),(2024,12,25),(2024,12,26),(2024,12,31),
     (2025,1,1),(2025,4,18),(2025,4,21),(2025,5,1),(2025,5,29),(2025,6,9),(2025,10,3),(2025,12,24),(2025,12,25),(2025,12,26),(2025,12,31),
     (2026,1,1),(2026,4,3),(2026,4,6),(2026,5,1),(2026,5,14),(2026,5,25),(2026,10,3),(2026,12,24),(2026,12,25),(2026,12,26),(2026,12,31)]}
 n=0
-# Ganzes Jahr 2025 (Vorjahr für die Vergleichsgrafik) und 2026 bis zum 18.12.
-for d, end in [(dt.date(2025,1,2), dt.date(2025,12,31)), (dt.date(2026,1,2), dt.date(2026,12,18))]:
+# Ganze Jahre 2024 und 2025 (Vorjahre für die Vergleichsgrafik) und 2026 bis zum 18.12.
+for d, end in [(dt.date(2024,1,2), dt.date(2024,12,31)), (dt.date(2025,1,2), dt.date(2025,12,31)), (dt.date(2026,1,2), dt.date(2026,12,18))]:
   while d<=end:
       if d.weekday()<5 and d not in holidays:
           for fn in ['Clara','Markus','Tom','Lea','Jonas','Sara','Nina']:

@@ -209,6 +209,8 @@ export default function RecordsView({ employees, projects, isAdmin }) {
           filters={{ employeeId, projectId, reloadKey }}
           unit={unit}
           onUnitChange={setUnit}
+          employees={employees}
+          isAdmin={isAdmin}
         />
       )}
 

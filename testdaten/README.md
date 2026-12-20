@@ -28,10 +28,11 @@
 | PRJ-104 Kunde Hoffmann AG    | Jonas               |
 | PRJ-105 App für Außendienst  | Tom, Sara, Jonas    |
 
-3.419 Buchungen: das ganze Jahr **2025** (für den Vorjahresvergleich in der Grafik) und 02.01.–18.12.**2026**
-(werktags ohne bundesweite Feiertage, mit Pausen, Kommentaren, Nachtschichten; Sara ist seit März 2026,
-Nina seit Oktober 2026 im Team). In der App unter **Buchungen** einen Monat in 2026 wählen; in der Grafik
-auf **Jahr** schalten, um den Jahresverlauf zu sehen.
+4.947 Buchungen: die ganzen Jahre **2024** und **2025** (als Vorjahre für die Vergleichsgrafik) und
+02.01.–18.12.**2026** (werktags ohne bundesweite Feiertage, mit Pausen, Kommentaren, Nachtschichten;
+Sara ist seit März 2026, Nina seit Oktober 2026 im Team). Mehrere Mitarbeiter arbeiten gleichzeitig an
+denselben Projekten. In der App unter **Buchungen** einen Monat wählen; in der Grafik auf **Jahr** oder
+**Mitarbeiter** schalten.
 
 ## Verwenden
 
