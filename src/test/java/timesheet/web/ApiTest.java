@@ -283,7 +283,9 @@ class ApiTest {
         book(admin, ben.employeeId()); // Admins dürfen trotzdem buchen
 
         assign(projectId); // leere Liste: wieder für alle offen
-        book(ben, ben.employeeId());
+        mvc.perform(as(ben, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content(booking(ben.employeeId()).replace("2026-12-15", "2026-12-16")))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -370,5 +372,49 @@ class ApiTest {
     void adminKannKeineAnfrageStellen() throws Exception {
         mvc.perform(as(admin, post("/api/role-requests")).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- Mehrere Projekte am Tag / Überschneidungen ----------
+
+    private org.springframework.test.web.servlet.ResultActions bookTime(Account who, String start, String end)
+            throws Exception {
+        return mvc.perform(as(who, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeId\":" + who.employeeId() + ",\"projectId\":" + projectId
+                        + ",\"date\":\"2026-12-17\",\"startTime\":\"" + start + "\",\"endTime\":\"" + end
+                        + "\",\"breakMinutes\":0}"));
+    }
+
+    @Test
+    void tagAufMehrereBuchungenAufteilen() throws Exception {
+        bookTime(anna, "08:00", "11:30").andExpect(status().isCreated());
+        bookTime(anna, "11:30", "15:00").andExpect(status().isCreated()); // direkt anschließend: erlaubt
+        bookTime(anna, "15:30", "17:00").andExpect(status().isCreated());
+        mvc.perform(as(anna, get("/api/time-records").param("from", "2026-12-17").param("to", "2026-12-17")))
+                .andExpect(jsonPath("$", hasSize(3)));
+    }
+
+    @Test
+    void ueberschneidungWirdAbgelehnt() throws Exception {
+        bookTime(anna, "08:00", "12:00").andExpect(status().isCreated());
+        bookTime(anna, "10:00", "14:00")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.startsWith(
+                        "Überschneidet sich mit der Buchung am 17.12.2026 von 08:00 bis 12:00")));
+        bookTime(ben, "10:00", "14:00").andExpect(status().isCreated()); // anderer Mitarbeiter: kein Problem
+    }
+
+    @Test
+    void aendernPrueftUeberschneidungOhneDieEigeneBuchung() throws Exception {
+        String body = bookTime(anna, "08:00", "12:00").andReturn().getResponse().getContentAsString();
+        int first = JsonPath.read(body, "$.id");
+        bookTime(anna, "13:00", "15:00").andExpect(status().isCreated());
+        String update = "{\"employeeId\":" + anna.employeeId() + ",\"projectId\":" + projectId
+                + ",\"date\":\"2026-12-17\",\"startTime\":\"%s\",\"endTime\":\"%s\",\"breakMinutes\":0}";
+        // eigene Zeit verlängern bis 13:00: ok (die eigene Buchung zählt nicht)
+        mvc.perform(as(anna, put("/api/time-records/" + first)).contentType(MediaType.APPLICATION_JSON)
+                .content(String.format(update, "08:00", "13:00"))).andExpect(status().isOk());
+        // bis 14:00: überschneidet sich mit 13:00–15:00
+        mvc.perform(as(anna, put("/api/time-records/" + first)).contentType(MediaType.APPLICATION_JSON)
+                .content(String.format(update, "08:00", "14:00"))).andExpect(status().isConflict());
     }
 }

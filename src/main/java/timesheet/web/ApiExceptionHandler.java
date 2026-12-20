@@ -12,6 +12,7 @@ import timesheet.auth.ForbiddenException;
 import timesheet.auth.TooManyAttemptsException;
 import timesheet.auth.UnauthorizedException;
 import timesheet.db.DataAccessException;
+import timesheet.model.OverlapException;
 import timesheet.web.Dtos.ErrorDto;
 
 /** Wandelt Exceptions in verständliche JSON-Fehlermeldungen um: {"message": "..."} */
@@ -48,6 +49,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TooManyAttemptsException.class)
     @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
     public ErrorDto tooMany(TooManyAttemptsException e) {
+        return new ErrorDto(e.getMessage());
+    }
+
+    /** Zeitbuchung überschneidet sich mit einer vorhandenen Buchung. */
+    @ExceptionHandler(OverlapException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorDto overlap(OverlapException e) {
         return new ErrorDto(e.getMessage());
     }
 
