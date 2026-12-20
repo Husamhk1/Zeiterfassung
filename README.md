@@ -27,6 +27,9 @@ Funktionen:
     per Klick auf die Namen an- und abwählen (durchgezogen = dieses Jahr, gestrichelt = Vorjahr).
     Mehr als 3 Farben wären bei Farbsehschwäche nicht sicher unterscheidbar. Mitarbeiter sehen weiterhin
     nur ihre eigenen Stunden.
+  - **Alle anzeigen:** alle Mitarbeiter (bis 8) gleichzeitig als Linien, jede mit fester Farbe und Namen am
+    Linienende. Name überfahren hebt die Linie hervor und blendet ihr Vorjahr gestrichelt ein; Klick heftet
+    die Hervorhebung fest, zweiter Klick löst sie.
   - alle Einstellungen merkt sich der Browser
 - Buchungen bearbeiten und löschen
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Table2 } from 'lucide-react';
+import { BarChart3, Table2, Users } from 'lucide-react';
 import { recordsApi } from '../api.js';
 import { formatAmount, HOURS_PER_DAY, monthRange } from '../format.js';
 
@@ -11,6 +11,9 @@ const COLOR_PREV = '#8b9099'; // Grau: Vorjahr als Vergleich im Hintergrund
 // (geprüft für alle Paare). Deshalb höchstens drei Personen gleichzeitig.
 const SERIES_COLORS = ['#257de0', '#f47230', '#00b894'];
 const MAX_COMPARE = SERIES_COLORS.length;
+// „Alle anzeigen“: feste Farbe je Person in fester Reihenfolge (geprüft für Linien); Namen stehen direkt an den Linien
+const ALL_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const MAX_ALL = ALL_COLORS.length;
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -123,6 +126,18 @@ export default function HoursComparisonChart({
   // Ausgewählte Mitarbeiter im Vergleich: Farbe bleibt an der Person, solange sie ausgewählt ist
   const [selected, setSelected] = useState([]); // [{ id, slot }]
   const autoPicked = useRef(false);
+  const [showAll, setShowAllState] = useState(() => readPref('zeiterfassung.chartAll', '') === '1');
+  const setShowAll = (val) => {
+    setShowAllState(val);
+    setHoverFocus(null);
+    setPinnedId(null);
+    writePref('zeiterfassung.chartAll', val ? '1' : '');
+  };
+  // Hervorhebung in „Alle anzeigen“: Überfahren zeigt vorübergehend, Klick heftet fest
+  const [hoverFocus, setHoverFocus] = useState(null);
+  const [pinnedId, setPinnedId] = useState(null);
+  const focusId = hoverFocus ?? pinnedId;
+  const setFocusId = (id) => setHoverFocus(id);
 
   const [showTable, setShowTable] = useState(false);
   const [hover, setHover] = useState(null);
@@ -194,6 +209,11 @@ export default function HoursComparisonChart({
   }
 
   const empById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
+  const sortedEmployees = useMemo(
+    () => [...employees].sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'de')),
+    [employees],
+  );
+  const allMode = compare && showAll;
   const shortName = (id) => {
     const e = empById.get(id);
     return e ? `${e.firstName} ${e.lastName ? `${e.lastName[0]}.` : ''}`.trim() : `#${id}`;
@@ -237,6 +257,17 @@ export default function HoursComparisonChart({
       };
     };
     if (!compare) return [build('total', null, COLOR_NOW, src.now, src.prev)];
+    if (showAll) {
+      return sortedEmployees.slice(0, MAX_ALL).map((e, k) =>
+        build(
+          e.id,
+          shortName(e.id),
+          ALL_COLORS[k],
+          src.now.filter((r) => r.employeeId === e.id),
+          src.prev.filter((r) => r.employeeId === e.id),
+        ),
+      );
+    }
     return [...selected]
       .sort((a, b) => a.slot - b.slot)
       .map((s) =>
@@ -249,7 +280,7 @@ export default function HoursComparisonChart({
         ),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compare, selected, src, frame, mode, empById]);
+  }, [compare, showAll, selected, src, frame, mode, empById, sortedEmployees]);
 
   const fmt = (min) => formatAmount(min, unit);
   const toUnit = (min) => (unit === 'days' ? min / 60 / HOURS_PER_DAY : min / 60);
@@ -264,7 +295,8 @@ export default function HoursComparisonChart({
     const { diff, pct, hasPrev } = diffOf(s);
     if (!hasPrev) return null;
     const sign = diff >= 0 ? '+' : '−';
-    return `${sign}${fmt(Math.abs(diff))}${pct != null ? ` (${sign}${Math.abs(pct)} %)` : ''}`;
+    const pctText = pct == null ? '' : pct === 0 ? ' (±0 %)' : ` (${sign}${Math.abs(pct)} %)`;
+    return `${sign}${fmt(Math.abs(diff))}${pctText}`;
   };
 
   const main = series[0];
@@ -321,8 +353,10 @@ export default function HoursComparisonChart({
   const compareLabels =
     compare && last > 0
       ? spreadLabels(
-          series.map((s) => ({ key: s.key, name: s.name, color: s.color, x: x(last - 1), y: yPos(s.cumNow[last - 1]) + 4 })),
-          15,
+          series
+            .filter((s) => s.totalNow > 0)
+            .map((s) => ({ key: s.key, name: s.name, color: s.color, x: x(last - 1), y: yPos(s.cumNow[last - 1]) + 4 })),
+          allMode ? 14 : 15,
           pad.top + 4,
           pad.top + plotH,
         )
@@ -366,11 +400,12 @@ export default function HoursComparisonChart({
         <div>
           <h3>
             Geleistete {unit === 'days' ? 'Arbeitstage' : 'Stunden'} im Vergleich zum Vorjahr
-            {compare ? ' – nach Mitarbeitern' : ''}
+            {compare ? (allMode ? ' – alle Mitarbeiter' : ' – nach Mitarbeitern') : ''}
           </h3>
           <p className="chart-sub">
             Kumuliert über {isYear ? 'das Jahr' : 'den Monat'} – {label(y)} gegenüber {label(y - 1)}
-            {compare ? ' · durchgezogen = ' + y + ', gestrichelt = ' + (y - 1) : ''}
+            {compare && !allMode ? ' · durchgezogen = ' + y + ', gestrichelt = ' + (y - 1) : ''}
+            {allMode ? ` · Linien = ${y}; Vorjahr ${y - 1} gestrichelt beim Hervorheben` : ''}
             {unit === 'days' ? ` · 1 Tag = ${HOURS_PER_DAY} Stunden` : ''}
           </p>
         </div>
@@ -418,37 +453,75 @@ export default function HoursComparisonChart({
 
       {compare && (
         <div className="emp-picker" role="group" aria-label="Mitarbeiter für den Vergleich">
+          <button
+            type="button"
+            className={allMode ? 'emp-all active' : 'emp-all'}
+            aria-pressed={allMode}
+            onClick={() => {
+              setHover(null);
+              setShowAll(!allMode);
+            }}
+          >
+            <Users size={14} aria-hidden="true" /> Alle anzeigen
+          </button>
           <span className="emp-picker-hint">
-            Vergleichen (bis zu {MAX_COMPARE}){filters.employeeId ? ' · der Mitarbeiterfilter der Liste gilt hier nicht' : ''}:
+            {allMode
+              ? `Namen antippen oder überfahren hebt eine Linie hervor${employees.length > MAX_ALL ? ` · die ersten ${MAX_ALL} nach Namen` : ''}:`
+              : `oder bis zu ${MAX_COMPARE} auswählen:`}
+            {filters.employeeId ? ' (der Mitarbeiterfilter der Liste gilt hier nicht)' : ''}
           </span>
-          {[...employees]
-            .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'de'))
-            .map((e) => {
-              const sel = selected.find((s) => s.id === e.id);
-              const full = selected.length >= MAX_COMPARE && !sel;
+          {sortedEmployees.map((e, k) => {
+            if (allMode) {
+              if (k >= MAX_ALL) return null;
+              const focused = focusId === e.id;
               return (
                 <button
                   key={e.id}
                   type="button"
-                  className={sel ? 'emp-chip active' : 'emp-chip'}
-                  aria-pressed={!!sel}
-                  disabled={full}
-                  title={full ? `Höchstens ${MAX_COMPARE} gleichzeitig – erst jemanden abwählen` : fullName(e.id)}
-                  onClick={() => toggleEmployee(e.id)}
+                  className={`emp-chip active${focused ? ' focused' : ''}${focusId && !focused ? ' dimmed' : ''}`}
+                  aria-pressed={pinnedId === e.id}
+                  title={pinnedId === e.id ? 'Hervorhebung lösen' : `${fullName(e.id)} hervorheben (Klick heftet fest)`}
+                  onMouseEnter={() => setFocusId(e.id)}
+                  onMouseLeave={() => setFocusId(null)}
+                  onFocus={() => setFocusId(e.id)}
+                  onBlur={() => setFocusId(null)}
+                  onClick={() => setPinnedId((cur) => (cur === e.id ? null : e.id))}
                 >
-                  <span className="emp-chip-dot" style={sel ? { background: SERIES_COLORS[sel.slot] } : undefined} aria-hidden="true" />
+                  <span className="emp-chip-dot" style={{ background: ALL_COLORS[k] }} aria-hidden="true" />
                   {e.firstName} {e.lastName}
                 </button>
               );
-            })}
+            }
+            const sel = selected.find((x) => x.id === e.id);
+            const full = selected.length >= MAX_COMPARE && !sel;
+            return (
+              <button
+                key={e.id}
+                type="button"
+                className={sel ? 'emp-chip active' : 'emp-chip'}
+                aria-pressed={!!sel}
+                disabled={full}
+                title={full ? `Höchstens ${MAX_COMPARE} gleichzeitig – erst jemanden abwählen oder „Alle anzeigen“` : fullName(e.id)}
+                onClick={() => toggleEmployee(e.id)}
+              >
+                <span className="emp-chip-dot" style={sel ? { background: SERIES_COLORS[sel.slot] } : undefined} aria-hidden="true" />
+                {e.firstName} {e.lastName}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      <div className={`chart-stats${compare ? ' compact' : ''}${busy ? ' is-loading' : ''}`}>
+      <div className={`chart-stats${compare ? ' compact' : ''}${allMode ? ' many' : ''}${busy ? ' is-loading' : ''}`}>
         {compare ? (
           series.length ? (
             series.map((s) => (
-              <div className="chart-stat" key={s.key}>
+              <div
+                className={`chart-stat${focusId === s.key ? ' focused' : ''}${allMode && focusId && focusId !== s.key ? ' dimmed' : ''}`}
+                key={s.key}
+                onMouseEnter={allMode ? () => setFocusId(s.key) : undefined}
+                onMouseLeave={allMode ? () => setFocusId(null) : undefined}
+              >
                 <span className="chart-key" style={{ background: s.color }} aria-hidden="true" />
                 <span className="stat-label">{fullName(s.key)}</span>
                 <span className="chart-stat-value">{fmt(s.totalNow)}</span>
@@ -580,9 +653,11 @@ export default function HoursComparisonChart({
 
               {compare ? (
                 <>
-                  {series.map((s) => (
-                    <g key={s.key}>
-                      {s.totalPrev > 0 && (
+                  {[...series]
+                    .sort((a, b) => (a.key === focusId) - (b.key === focusId)) // hervorgehobene Linie zuletzt = oben
+                    .map((s) => (
+                    <g key={s.key} opacity={allMode && focusId && focusId !== s.key ? 0.18 : 1}>
+                      {s.totalPrev > 0 && (!allMode || focusId === s.key) && (
                         <path d={path(s.cumPrev, prevEndIdx)} fill="none" stroke={s.color} strokeWidth="1.5" strokeDasharray="5 4" opacity="0.75" strokeLinejoin="round" />
                       )}
                       {last > 0 && s.totalNow > 0 && (
@@ -594,7 +669,17 @@ export default function HoursComparisonChart({
                     </g>
                   ))}
                   {compareLabels.map((l) => (
-                    <text key={l.key} x={l.x + 9} y={l.y} className="chart-series-label">
+                    <text
+                      key={l.key}
+                      x={l.x + 9}
+                      y={l.y}
+                      className="chart-series-label"
+                      opacity={allMode && focusId && focusId !== l.key ? 0.35 : 1}
+                      style={allMode ? { cursor: 'pointer' } : undefined}
+                      onPointerEnter={allMode ? () => setFocusId(l.key) : undefined}
+                      onPointerLeave={allMode ? () => setFocusId(null) : undefined}
+                      onClick={allMode ? () => setPinnedId((cur) => (cur === l.key ? null : l.key)) : undefined}
+                    >
                       {l.name}
                     </text>
                   ))}
@@ -637,7 +722,7 @@ export default function HoursComparisonChart({
                   <line x1={x(hover)} x2={x(hover)} y1={pad.top} y2={pad.top + plotH} className="chart-crosshair" />
                   {series.map((s) => (
                     <g key={s.key}>
-                      {s.totalPrev > 0 && hover < prevEndIdx && (
+                      {s.totalPrev > 0 && hover < prevEndIdx && (!allMode || focusId === s.key) && (
                         <circle cx={x(hover)} cy={yPos(s.cumPrev[hover])} r={compare ? 3 : 4} fill={compare ? '#fff' : COLOR_PREV} stroke={compare ? s.color : '#fff'} strokeWidth="2" />
                       )}
                       {s.totalNow > 0 && hover < last && (
@@ -659,8 +744,8 @@ export default function HoursComparisonChart({
             >
               <div className="tt-title">{pointLabel(hover)}</div>
               {compare
-                ? series.map((s) => (
-                    <div className="tt-row" key={s.key}>
+                ? (allMode ? [...series].sort((a, b) => (b.cumNow[Math.min(hover, last - 1)] || 0) - (a.cumNow[Math.min(hover, last - 1)] || 0)) : series).map((s) => (
+                    <div className={`tt-row${focusId === s.key ? ' focused' : ''}`} key={s.key}>
                       <span className="tt-line" style={{ background: s.color }} aria-hidden="true" />
                       <span className="tt-name">{s.name}</span>
                       <strong>{hover < last ? fmt(s.cumNow[hover]) : '–'}</strong>

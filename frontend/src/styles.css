@@ -515,3 +515,19 @@ td.muted { min-width: 140px; }
   .chart-stats.compact { grid-template-columns: 1fr; gap: 8px; }
   .chart-stats.compact .chart-stat-value { font-size: 17px; }
 }
+
+/* „Alle anzeigen“ im Mitarbeitervergleich */
+.emp-all {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ink); background: #fff; color: var(--ink);
+  border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.emp-all.active { background: var(--ink); color: #fff; }
+.emp-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.emp-chip.focused { box-shadow: 0 0 0 2px var(--ink) inset; }
+.emp-chip.dimmed, .chart-stat.dimmed { opacity: 0.4; }
+.chart-stat { transition: opacity 0.12s; }
+.chart-stats.many { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 20px; }
+.chart-stats.many .chart-stat-value { font-size: 16px; }
+.chart-stats.many .chart-stat-sub { font-size: 11px; }
+.tt-row.focused { font-weight: 700; }
+@media (max-width: 860px) { .chart-stats.many { grid-template-columns: 1fr 1fr; } }
