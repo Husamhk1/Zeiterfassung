@@ -41,3 +41,18 @@ export function previewMinutes(start, end, breakMinutes) {
   if (diff <= 0) diff += 24 * 60; // Nachtschicht
   return diff - (Number(breakMinutes) || 0);
 }
+
+/** Arbeitstag für die Anzeige in „Tagen“ (geleistete Stunden ÷ 8). */
+export const HOURS_PER_DAY = 8;
+
+/** 4920 Min. -> "10,3 Tage", 480 -> "1,0 Tag" */
+export function formatDays(min) {
+  const days = min / 60 / HOURS_PER_DAY;
+  const text = days.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${text} ${Math.abs(days - 1) < 0.05 ? 'Tag' : 'Tage'}`;
+}
+
+/** Formatiert Minuten je nach gewählter Einheit ('hours' | 'days'). */
+export function formatAmount(min, unit) {
+  return unit === 'days' ? formatDays(min) : formatMinutes(min);
+}

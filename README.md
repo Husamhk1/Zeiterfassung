@@ -16,9 +16,14 @@ Funktionen:
   **bearbeiten oder löschen**. „Anschließend buchen“ setzt den Beginn auf das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
   aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
-- **Grafik „Geleistete Stunden im Vergleich zum Vorjahr“:** kumulierter Verlauf des gewählten Monats gegenüber
-  demselben Monat im Vorjahr (mit denselben Filtern), Summen und Differenz (im laufenden Monat bis zum heutigen Tag),
+- **Grafik „Geleistete Stunden im Vergleich zum Vorjahr“:** kumulierter Verlauf gegenüber dem Vorjahr
+  (mit denselben Filtern), Summen und Differenz (im laufenden Zeitraum bis zum heutigen Tag),
   Werte pro Tag beim Überfahren, umschaltbar auf eine Tabelle
+  - **Monat | Jahr:** gewählter Monat gegen denselben Monat im Vorjahr, oder das ganze Jahr (Jan–Dez) kumuliert
+    gegen das Vorjahr; die Jahrestabelle zeigt die Werte je Monat
+  - **Stunden | Tage:** Anzeige in Stunden oder Arbeitstagen (1 Tag = 8 Stunden), gilt auch für die Summen
+    über der Buchungsliste
+  - beide Einstellungen merkt sich der Browser
 - Buchungen bearbeiten und löschen
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
   (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)

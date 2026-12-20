@@ -58,15 +58,18 @@ comments={'PRJ-101':['Startseite umgesetzt','Abstimmung mit Agentur','CMS-Schulu
  'PRJ-103':['Teammeeting','Weiterbildung','Monatsabschluss','Planung Q1',''],
  'PRJ-104':['Wartung Anlage 3','Störung behoben','Kundentermin vor Ort','Ersatzteil eingebaut',''],
  'PRJ-105':['Prototyp Formulare','Usability-Test','Offline-Modus','Code-Review','']}
-holidays={dt.date(2026,12,24),dt.date(2026,12,25),dt.date(2026,12,26),dt.date(2026,11,1),
-          dt.date(2025,12,24),dt.date(2025,12,25),dt.date(2025,12,26),dt.date(2025,12,31)}
+# Bundesweite Feiertage (plus Heiligabend/Silvester frei)
+holidays={dt.date(*d) for d in [
+    (2025,1,1),(2025,4,18),(2025,4,21),(2025,5,1),(2025,5,29),(2025,6,9),(2025,10,3),(2025,12,24),(2025,12,25),(2025,12,26),(2025,12,31),
+    (2026,1,1),(2026,4,3),(2026,4,6),(2026,5,1),(2026,5,14),(2026,5,25),(2026,10,3),(2026,12,24),(2026,12,25),(2026,12,26),(2026,12,31)]}
 n=0
-# Vorjahr (Nov.–Dez. 2025, ganzer Dezember) für den Vergleich in der Grafik, und das aktuelle Jahr bis 18.12.2026
-for d, end in [(dt.date(2025,11,3), dt.date(2025,12,31)), (dt.date(2026,11,2), dt.date(2026,12,18))]:
+# Ganzes Jahr 2025 (Vorjahr für die Vergleichsgrafik) und 2026 bis zum 18.12.
+for d, end in [(dt.date(2025,1,2), dt.date(2025,12,31)), (dt.date(2026,1,2), dt.date(2026,12,18))]:
   while d<=end:
       if d.weekday()<5 and d not in holidays:
           for fn in ['Clara','Markus','Tom','Lea','Jonas','Sara','Nina']:
-              if d.year==2025 and fn in ('Sara','Nina'): continue  # 2025 noch nicht im Team
+              if fn=='Sara' and d<dt.date(2026,3,1): continue   # Sara seit März 2026 im Team
+              if fn=='Nina' and d<dt.date(2026,10,1): continue  # Nina seit Oktober 2026 (Werkstudentin)
               if random.random()<0.06: continue  # Urlaub/krank
               if fn=='Nina' and d.weekday() not in (1,3): continue  # Werkstudentin: Di + Do
               start=dt.datetime.combine(d,dt.time(random.choice([7,7,8,8,8,9]),random.choice([0,15,30,45])))
