@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import timesheet.db.DataAccessException;
 import timesheet.db.Database;
+import timesheet.model.OverlapException;
 import timesheet.model.TimeRecord;
 
 /** Datenbankzugriff für Zeitbuchungen. */
@@ -38,6 +39,7 @@ public class TimeRecordDao {
      */
     public TimeRecord create(TimeRecord t) {
         checkReferences(t);
+        checkOverlap(t, null);
         // Spaltenreihenfolge und Parameter-Indizes passen jetzt zusammen
         String sql = "INSERT INTO time_records (employee_id, project_id, start_time, end_time, break_minutes, comment) "
                 + "VALUES (?, ?, ?, ?, ?, ?)";
@@ -60,6 +62,7 @@ public class TimeRecordDao {
     /** Ändert eine Zeitbuchung. Gibt {@code false} zurück, wenn es die ID nicht gibt. */
     public boolean update(int id, TimeRecord t) {
         checkReferences(t);
+        checkOverlap(t, id);
         String sql = "UPDATE time_records SET employee_id = ?, project_id = ?, start_time = ?, end_time = ?, "
                 + "break_minutes = ?, comment = ? WHERE time_record_id = ?";
         try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -115,6 +118,36 @@ public class TimeRecordDao {
         }
         sql.append(" ORDER BY start_time, time_record_id");
         return query(sql.toString(), params.toArray());
+    }
+
+    /**
+     * Sucht eine Buchung desselben Mitarbeiters, die sich zeitlich mit [start, end) überschneidet.
+     * Direkt aneinander anschließende Buchungen (Ende 11:30, nächster Beginn 11:30) sind erlaubt.
+     *
+     * @param excludeId beim Ändern die eigene Buchung, die nicht mitzählt (sonst {@code null})
+     */
+    public Optional<TimeRecord> findOverlapping(int employeeId, LocalDateTime start, LocalDateTime end, Integer excludeId) {
+        String sql = "SELECT * FROM time_records WHERE employee_id = ? AND start_time < ? AND end_time > ?"
+                + (excludeId == null ? "" : " AND time_record_id <> ?") + " ORDER BY start_time LIMIT 1";
+        Object[] params = excludeId == null
+                ? new Object[] {employeeId, end.format(DB_FORMAT), start.format(DB_FORMAT)}
+                : new Object[] {employeeId, end.format(DB_FORMAT), start.format(DB_FORMAT), excludeId};
+        return query(sql, params).stream().findFirst();
+    }
+
+    private static final DateTimeFormatter DATE_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final DateTimeFormatter TIME_DE = DateTimeFormatter.ofPattern("HH:mm");
+
+    private void checkOverlap(TimeRecord t, Integer excludeId) {
+        findOverlapping(t.getEmployeeId(), t.getStart(), t.getEnd(), excludeId).ifPresent(o -> {
+            String project = projects.findById(o.getProjectId())
+                    .map(p -> " (" + p.getProjectNumber() + " – " + p.getProjectName() + ")")
+                    .orElse("");
+            boolean nextDay = !o.getEnd().toLocalDate().equals(o.getStart().toLocalDate());
+            throw new OverlapException("Überschneidet sich mit der Buchung am " + o.getStart().format(DATE_DE)
+                    + " von " + o.getStart().format(TIME_DE) + " bis " + o.getEnd().format(TIME_DE)
+                    + (nextDay ? " (Folgetag)" : "") + project);
+        });
     }
 
     private void checkReferences(TimeRecord t) {

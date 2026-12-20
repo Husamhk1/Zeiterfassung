@@ -228,4 +228,27 @@ class DaoTest {
         assertThrows(DataAccessException.class, () -> projects.setMembers(p.getId(), List.of(999)));
         assertTrue(projects.findMemberIds(p.getId()).isEmpty()); // Transaktion zurückgerollt
     }
+
+    @Test
+    void ueberschneidendeBuchungWirdAbgelehnt() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project p = projects.create(new Project("P1", "Kunde A", null));
+        LocalDate day = LocalDate.of(2026, 12, 17);
+        records.create(TimeRecord.of(e.getId(), p.getId(), day, "8:00", "11:30", 0, null));
+        records.create(TimeRecord.of(e.getId(), p.getId(), day, "11:30", "15:00", 0, null)); // anschließend: ok
+        timesheet.model.OverlapException ex = assertThrows(timesheet.model.OverlapException.class,
+                () -> records.create(TimeRecord.of(e.getId(), p.getId(), day, "14:00", "16:00", 0, null)));
+        assertEquals("Überschneidet sich mit der Buchung am 17.12.2026 von 11:30 bis 15:00 (P1 – Kunde A)", ex.getMessage());
+        assertEquals(2, records.findByEmployee(e.getId()).size());
+    }
+
+    @Test
+    void nachtschichtZaehltAuchAmFolgetag() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project p = projects.create(new Project("P1", "Kunde A", null));
+        records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 16), "22:00", "6:00", 30, null));
+        assertThrows(timesheet.model.OverlapException.class,
+                () -> records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 17), "5:00", "9:00", 0, null)));
+        records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 17), "6:00", "9:00", 0, null));
+    }
 }

@@ -11,6 +11,10 @@ Funktionen:
   können nur diese (und Admins) darauf buchen. Alte Buchungen bleiben beim Entfernen erhalten
 - Arbeitszeit buchen (Mitarbeiter, Projekt, Datum, Beginn, Ende, Pause, Kommentar);
   die Netto-Arbeitszeit wird automatisch berechnet, Nachtschichten über Mitternacht sind möglich
+- **Tag auf mehrere Projekte/Kunden aufteilen:** beliebig viele Buchungen pro Tag; unter dem Formular zeigt die
+  **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken, „Anschließend buchen“ setzt den Beginn auf
+  das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
+  aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
 - Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
 - Buchungen bearbeiten und löschen
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
@@ -128,7 +132,8 @@ oder über die Umgebungsvariable `ZEITERFASSUNG_DB`.
 ## REST-API
 
 Alle Antworten sind JSON. Fehler kommen als `{"message": "..."}` mit passendem Statuscode
-(400 ungültige Eingabe, 401 nicht angemeldet, 403 keine Berechtigung, 404 nicht gefunden, 409 Konflikt).
+(400 ungültige Eingabe, 401 nicht angemeldet, 403 keine Berechtigung, 404 nicht gefunden,
+409 Konflikt – z. B. doppelte E-Mail oder sich überschneidende Buchungen).
 
 Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization: Bearer <token>`.
 

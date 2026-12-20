@@ -403,3 +403,29 @@ td.muted { min-width: 140px; }
 .request-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--radius-sm); padding: 12px 14px; }
 .request-status p { margin: 0; }
+
+/* ---------- Tagesübersicht beim Buchen ---------- */
+.overlap-warning {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--radius-sm);
+  background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-line); font-size: 14px;
+}
+.overlap-warning svg { flex: none; margin-top: 2px; }
+.day-overview { margin-top: 6px; padding: 14px 16px; border: 1px dashed #d6d7d4; border-radius: var(--radius-sm); background: #fafaf9; }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.day-head h4 { margin: 0; font-size: 14px; }
+.day-total { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.day-total strong { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.day-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.day-list li {
+  display: grid; grid-template-columns: 140px 1fr auto; gap: 12px; align-items: center;
+  padding: 7px 10px; background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: 14px;
+}
+.day-list li.conflict { border-color: var(--danger-line); background: var(--danger-bg); }
+.day-time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.day-project { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-hours { font-variant-numeric: tabular-nums; font-weight: 600; }
+.day-gaps { margin: 0 0 8px; }
+@media (max-width: 860px) {
+  .day-list li { grid-template-columns: 1fr auto; }
+  .day-project { grid-column: 1 / -1; grid-row: 2; }
+}
