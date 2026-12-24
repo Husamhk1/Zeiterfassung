@@ -71,6 +71,34 @@ class DaoTest {
     }
 
     @Test
+    void kundeWirdGespeichertUndGeaendert() {
+        Project p = projects.create(new Project("P1", "Projekt", "Hoffmann AG", null));
+        assertEquals("Hoffmann AG", projects.findById(p.getId()).orElseThrow().getKundeName());
+        projects.update(p.getId(), new Project("P1", "Projekt", "Schulz GmbH", null));
+        assertEquals("Schulz GmbH", projects.findById(p.getId()).orElseThrow().getKundeName());
+    }
+
+    @Test
+    void alteDatenbankBekommtKundenSpalteBeimStart() throws SQLException {
+        // Datenbank im alten Stand: projects ohne kunde_name, mit einem bestehenden Projekt
+        Database alt = new Database(tempDir.resolve("alt.db"));
+        try (Connection conn = alt.getConnection(); var stmt = conn.createStatement()) {
+            stmt.execute("CREATE TABLE projects (project_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "project_number TEXT NOT NULL UNIQUE, project_name TEXT NOT NULL, description TEXT)");
+            stmt.execute("INSERT INTO projects (project_number, project_name) VALUES ('ALT-1', 'Altes Projekt')");
+        }
+        alt.initSchema();
+        alt.initSchema(); // zweiter Start: Spalte ist schon da, kein Fehler
+
+        ProjectDao altProjects = new ProjectDao(alt);
+        Project altesProjekt = altProjects.findAll().get(0);
+        assertEquals("ALT-1", altesProjekt.getProjectNumber());
+        assertEquals(null, altesProjekt.getKundeName()); // alte Projekte haben noch keinen Kunden
+        Project neu = altProjects.create(new Project("NEU-1", "Neues Projekt", "Kunde X", null));
+        assertEquals("Kunde X", altProjects.findById(neu.getId()).orElseThrow().getKundeName());
+    }
+
+    @Test
     void zeitbuchungWirdMitAllenFeldernKorrektGespeichert() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
         Project p = projects.create(new Project("P1", "Projekt","Kunde1", null));

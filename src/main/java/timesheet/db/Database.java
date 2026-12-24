@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import org.slf4j.Logger;
@@ -76,9 +77,34 @@ public class Database {
                     stmt.execute(cleaned);
                 }
             }
+            migrate(conn);
             LOGGER.info("Datenbank bereit: {}", url);
         } catch (SQLException e) {
             throw new DataAccessException("Schema konnte nicht angelegt werden", e);
+        }
+    }
+
+    /**
+     * Ergänzt Spalten, die nach dem ersten Anlegen einer Datenbank dazugekommen sind.
+     * CREATE TABLE IF NOT EXISTS ändert bestehende Tabellen nicht, deshalb hier mit ALTER TABLE.
+     */
+    private static void migrate(Connection conn) throws SQLException {
+        addColumnIfMissing(conn, "projects", "kunde_name", "TEXT");
+    }
+
+    private static void addColumnIfMissing(Connection conn, String table, String column, String type)
+            throws SQLException {
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+            LOGGER.info("Spalte {}.{} ergänzt", table, column);
         }
     }
 

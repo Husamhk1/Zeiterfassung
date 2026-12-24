@@ -59,7 +59,7 @@ class ApiTest {
         anna = register("Anna", null);
         ben = register("Ben", null);
         String body = mvc.perform(as(admin, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"projectNumber\":\"" + unique("P") + "\",\"projectName\":\"Website\"}"))
+                        .content("{\"projectNumber\":\"" + unique("P") + "\",\"projectName\":\"Website\",\"kundeName\":\"Hoffmann AG\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         projectId = JsonPath.read(body, "$.id");
     }
@@ -169,7 +169,7 @@ class ApiTest {
     @Test
     void mitarbeiterKannProjektAnlegenAberNichtAendernOderLoeschen() throws Exception {
         String body = mvc.perform(as(anna, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"projectNumber\":\"" + unique("A") + "\",\"projectName\":\"Annas Projekt\"}"))
+                        .content("{\"projectNumber\":\"" + unique("A") + "\",\"projectName\":\"Annas Projekt\",\"kundeName\":\"Kunde A\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         int annasProject = JsonPath.read(body, "$.id");
@@ -179,7 +179,7 @@ class ApiTest {
                 .andExpect(status().isCreated());
         // Bearbeiten, Löschen und Zuordnen nur für Admins
         mvc.perform(as(anna, put("/api/projects/" + annasProject)).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"projectNumber\":\"X\",\"projectName\":\"Y\"}")).andExpect(status().isForbidden());
+                .content("{\"projectNumber\":\"X\",\"projectName\":\"Y\",\"kundeName\":\"Z\"}")).andExpect(status().isForbidden());
         mvc.perform(as(anna, delete("/api/projects/" + annasProject))).andExpect(status().isForbidden());
         mvc.perform(as(anna, delete("/api/projects/" + projectId))).andExpect(status().isForbidden());
     }
@@ -417,4 +417,15 @@ class ApiTest {
         mvc.perform(as(anna, put("/api/time-records/" + first)).contentType(MediaType.APPLICATION_JSON)
                 .content(String.format(update, "08:00", "14:00"))).andExpect(status().isConflict());
     }
+
+    @Test
+    void projektOhneKundeWirdAbgelehnt() throws Exception {
+        mvc.perform(as(admin, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectNumber\":\"" + unique("K") + "\",\"projectName\":\"Ohne Kunde\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(as(admin, get("/api/projects/" + projectId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kundeName").value("Hoffmann AG"));
+    }
+
 }

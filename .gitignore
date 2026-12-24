@@ -7,3 +7,8 @@ databank/zeiterfassung.db
 
 # Gebaute React-Oberfläche (entsteht mit `npm run build` im Ordner frontend)
 src/main/resources/static/
+
+# Alle lokalen Datenbanken und Sicherungen im Ordner databank (z. B. zeiterfassung_sicherung.db)
+databank/*.db
+# Leere package-lock.json, wenn npm versehentlich im Hauptordner ausgeführt wird
+/package-lock.json
