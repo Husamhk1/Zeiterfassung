@@ -101,8 +101,8 @@ public class ZeiterfassungApplication {
             }
             Employee max = employees.create(new Employee("Max", "Mustermann", "max.mustermann@example.com", "Consultant"));
             Employee erika = employees.create(new Employee("Erika", "Musterfrau", "erika.musterfrau@example.com", "Entwicklerin"));
-            Project p1 = projects.create(new Project("PRJ-001", "Website-Relaunch", "Neue Firmenwebsite"));
-            Project p2 = projects.create(new Project("PRJ-002", "Interne Entwicklung", null));
+            Project p1 = projects.create(new Project("PRJ-001", "Website-Relaunch", "Kunde1","Neue Firmenwebsite"));
+            Project p2 = projects.create(new Project("PRJ-002", "Interne Entwicklung", "Kunde2",null));
 
             LocalDate today = LocalDate.now();
             records.create(TimeRecord.of(max.getId(), p1.getId(), today.minusDays(2), "8:00", "17:00", 60, "Konzept"));
