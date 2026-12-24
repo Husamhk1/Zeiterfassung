@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CornerDownRight, Pencil, Trash2 } from 'lucide-react';
+import { AlertTriangle, CornerDownRight, Info, Pencil, Trash2 } from 'lucide-react';
 import { recordsApi } from '../api.js';
 import { formatMinutes, previewMinutes, todayIso, formatDate } from '../format.js';
 import Notice from './Notice.jsx';
@@ -96,6 +96,10 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     const p = projects.find((x) => x.id === id);
     return p ? `${p.projectNumber} – ${p.projectName}` : `Projekt #${id}`;
   };
+  const kundeOf = (id) => projects.find((x) => String(x.id) === String(id))?.kundeName || '';
+  // Wie im Backend: parallel arbeiten ist nur für verschiedene Kunden erlaubt.
+  // Hat eines der Projekte keinen Kunden (oder ist noch keins gewählt), gilt es als gleicher Kunde.
+  const sameKunde = (a, b) => !kundeOf(a) || !kundeOf(b) || kundeOf(a) === kundeOf(b);
   // Angezeigte Liste: im Modus „Neu buchen“ alle Buchungen des Tages (auch die gerade bearbeitete),
   // beim Bearbeiten aus der Buchungsliste nur die übrigen
   const shown = initial ? others : dayRecords;
@@ -110,13 +114,31 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     return { gaps, total, lastEnd };
   }, [others, shown, form.date]);
 
-  let overlap = null;
+  let overlap = null; // sperrt: gleicher Kunde
+  let parallel = []; // erlaubt: andere Kunden zur selben Zeit
   if (/^\d{1,2}:\d{2}$/.test(form.startTime || '') && /^\d{1,2}:\d{2}$/.test(form.endTime || '')) {
     const s0 = toMin(form.startTime);
     let e0 = toMin(form.endTime);
     if (e0 <= s0) e0 += 1440;
-    overlap = others.find((r) => r.start < e0 && r.end > s0) || null;
+    const hits = others.filter((r) => r.start < e0 && r.end > s0);
+    overlap = hits.find((r) => sameKunde(form.projectId, r.projectId)) || null;
+    parallel = overlap ? [] : hits;
   }
+
+  // In der Tagesübersicht: Buchungen, die sich mit einer Buchung eines anderen Kunden überschneiden
+  const parallelIds = useMemo(() => {
+    const ids = new Set();
+    shown.forEach((a, i) =>
+      shown.slice(i + 1).forEach((b) => {
+        if (a.start < b.end && b.start < a.end && !sameKunde(a.projectId, b.projectId)) {
+          ids.add(a.id);
+          ids.add(b.id);
+        }
+      }),
+    );
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, projects]);
 
   function editFromDay(r) {
     setError(null);
@@ -276,8 +298,28 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
         <div className="overlap-warning" role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span>
-            Überschneidet sich mit {overlap.startTime}–{overlap.endTime} ({projectLabel(overlap.projectId)}).
-            Bitte Beginn oder Ende anpassen.
+            Überschneidet sich mit {overlap.startTime}–{overlap.endTime} ({projectLabel(overlap.projectId)}
+            {kundeOf(overlap.projectId) ? `, ${kundeOf(overlap.projectId)}` : ', ohne Kunde'}).{' '}
+            {!form.projectId
+              ? 'Bitte zuerst ein Projekt wählen – für einen anderen Kunden darf parallel gebucht werden.'
+              : kundeOf(form.projectId) && kundeOf(overlap.projectId)
+                ? 'Für denselben Kunden ist das nicht möglich. Bitte Beginn oder Ende anpassen.'
+                : 'Bei Projekten ohne Kunden ist das nicht möglich. Bitte Zeit anpassen oder beim Projekt einen Kunden eintragen.'}
+          </span>
+        </div>
+      )}
+      {parallel.length > 0 && (
+        <div className="parallel-info" role="status">
+          <Info size={16} aria-hidden="true" />
+          <span>
+            Läuft parallel zu{' '}
+            {parallel.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 ? ', ' : ''}
+                {r.startTime}–{r.endTime} ({kundeOf(r.projectId)})
+              </span>
+            ))}
+            . Erlaubt, weil anderer Kunde – beide Zeiten zählen für ihren Kunden voll.
           </span>
         </div>
       )}
@@ -312,6 +354,7 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
           {dayRecords.length > 0 && (
             <span className="day-total">
               Summe: <strong>{formatMinutes(dayRecords.filter((r) => r.date === form.date).reduce((a, r) => a + r.workMinutes, 0))}</strong>
+              {parallelIds.size > 0 && <span className="muted"> · inkl. paralleler Zeiten</span>}
             </span>
           )}
         </div>
@@ -332,8 +375,14 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
                     {r.startTime}–{r.endTime}
                     {r.date !== form.date && <span className="badge" title="Beginnt am Vortag">Vortag</span>}
                     {r.endsNextDay && r.date === form.date && <span className="badge" title="Endet am Folgetag">+1</span>}
+                    {parallelIds.has(r.id) && (
+                      <span className="badge badge-parallel" title="Gleichzeitig mit einer Buchung für einen anderen Kunden">parallel</span>
+                    )}
                   </span>
-                  <span className="day-project">{projectLabel(r.projectId)}</span>
+                  <span className="day-project">
+                    {projectLabel(r.projectId)}
+                    {kundeOf(r.projectId) && <span className="day-kunde"> · {kundeOf(r.projectId)}</span>}
+                  </span>
                   <span className="day-hours">{formatMinutes(r.workMinutes)}</span>
                   {!initial && (
                     <span className="day-actions">

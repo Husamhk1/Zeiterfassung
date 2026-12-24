@@ -138,22 +138,33 @@ public class TimeRecordDao {
      *
      * @param excludeId beim Ändern die eigene Buchung, die nicht mitzählt (sonst {@code null})
      */
-    public Optional<TimeRecord> findOverlapping(int employeeId, LocalDateTime start, LocalDateTime end, Integer excludeId) {
-        String sql = "SELECT * FROM time_records WHERE employee_id = ? AND start_time < ? AND end_time > ?"
-                + (excludeId == null ? "" : " AND time_record_id <> ?") + " ORDER BY start_time LIMIT 1";
-        Object[] params = excludeId == null
-                ? new Object[] {employeeId, end.format(DB_FORMAT), start.format(DB_FORMAT)}
-                : new Object[] {employeeId, end.format(DB_FORMAT), start.format(DB_FORMAT), excludeId};
-        return query(sql, params).stream().findFirst();
+    public Optional<TimeRecord> findOverlapping(int employeeId, int projectId, LocalDateTime start, LocalDateTime end,
+                                                Integer excludeId) {
+        // Für verschiedene Kunden darf parallel gearbeitet werden (z. B. Migration für Kunde A läuft,
+        // währenddessen Arbeit für Kunde B). Gesperrt bleibt eine Überschneidung, wenn beide Projekte
+        // denselben Kunden haben – oder eines der beiden noch keinen Kunden hat (dann ist es unklar).
+        String sql = "SELECT t.* FROM time_records t JOIN projects p ON p.project_id = t.project_id "
+                + "WHERE t.employee_id = ? AND t.start_time < ? AND t.end_time > ? "
+                + "AND (p.kunde_name IS NULL "
+                + "     OR (SELECT kunde_name FROM projects WHERE project_id = ?) IS NULL "
+                + "     OR p.kunde_name = (SELECT kunde_name FROM projects WHERE project_id = ?))"
+                + (excludeId == null ? "" : " AND t.time_record_id <> ?") + " ORDER BY t.start_time LIMIT 1";
+        List<Object> params = new ArrayList<>(List.of(employeeId, end.format(DB_FORMAT), start.format(DB_FORMAT),
+                projectId, projectId));
+        if (excludeId != null) {
+            params.add(excludeId);
+        }
+        return query(sql, params.toArray()).stream().findFirst();
     }
 
     private static final DateTimeFormatter DATE_DE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter TIME_DE = DateTimeFormatter.ofPattern("HH:mm");
 
     private void checkOverlap(TimeRecord t, Integer excludeId) {
-        findOverlapping(t.getEmployeeId(), t.getStart(), t.getEnd(), excludeId).ifPresent(o -> {
+        findOverlapping(t.getEmployeeId(), t.getProjectId(), t.getStart(), t.getEnd(), excludeId).ifPresent(o -> {
             String project = projects.findById(o.getProjectId())
-                    .map(p -> " (" + p.getProjectNumber() + " – " + p.getProjectName() + ")")
+                    .map(p -> " (" + p.getProjectNumber() + " – " + p.getProjectName()
+                            + (p.getKundeName() == null ? ", ohne Kunde" : ", gleicher Kunde " + p.getKundeName()) + ")")
                     .orElse("");
             boolean nextDay = !o.getEnd().toLocalDate().equals(o.getStart().toLocalDate());
             throw new OverlapException("Überschneidet sich mit der Buchung am " + o.getStart().format(DATE_DE)
