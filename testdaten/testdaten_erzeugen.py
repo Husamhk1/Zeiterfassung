@@ -39,20 +39,20 @@ for fn,ln,em,pos,role in employees:
     cur=c.execute("INSERT INTO employees (first_name,last_name,email,position) VALUES (?,?,?,?)",(fn,ln,em,pos)); eid[fn]=cur.lastrowid
     if role: c.execute("INSERT INTO users (email,password_hash,role,employee_id,created_at) VALUES (?,?,?,?,?)",(em,pbkdf2(PASSWORD),role,eid[fn],now))
 
-projects=[ # Nummer, Name, Beschreibung, zugeordnete Mitarbeiter ([] = für alle offen)
- ('PRJ-101','Website-Relaunch','Neuer Webauftritt inkl. CMS',[]),
- ('PRJ-102','ERP-Einführung','SAP-Migration Werk Süd',['Tom','Lea']),
- ('PRJ-103','Interne Aufgaben','Meetings, Weiterbildung, Verwaltung',[]),
- ('PRJ-104','Kunde Hoffmann AG','Wartungsvertrag 2026',['Jonas']),
- ('PRJ-105','App für Außendienst','Mobile App für Servicetechniker',['Tom','Sara','Jonas']),
+projects=[ # Nummer, Name, Kunde, Beschreibung, zugeordnete Mitarbeiter ([] = für alle offen)
+ ('PRJ-101','Website-Relaunch','Schulz GmbH','Neuer Webauftritt inkl. CMS',[]),
+ ('PRJ-102','ERP-Einführung','Werk Süd GmbH','SAP-Migration Werk Süd',['Tom','Lea']),
+ ('PRJ-103','Interne Aufgaben','TRADUI intern','Meetings, Weiterbildung, Verwaltung',[]),
+ ('PRJ-104','Kunde Hoffmann AG','Hoffmann AG','Wartungsvertrag 2026',['Jonas']),
+ ('PRJ-105','App für Außendienst','Schulz GmbH','Mobile App für Servicetechniker',['Tom','Sara','Jonas']),
 ]
 pid={}
-for num,name,desc,members in projects:
-    pid[num]=c.execute("INSERT INTO projects (project_number,project_name,description) VALUES (?,?,?)",(num,name,desc)).lastrowid
+for num,name,kunde,desc,members in projects:
+    pid[num]=c.execute("INSERT INTO projects (project_number,project_name,kunde_name,description) VALUES (?,?,?,?)",(num,name,kunde,desc)).lastrowid
     for m in members: c.execute("INSERT INTO project_members VALUES (?,?)",(pid[num],eid[m]))
 
 def allowed(fn):
-    return [num for num,_,_,mem in projects if not mem or fn in mem]
+    return [num for num,_,_,_,mem in projects if not mem or fn in mem]
 comments={'PRJ-101':['Startseite umgesetzt','Abstimmung mit Agentur','CMS-Schulung','Bugfixing',''],
  'PRJ-102':['Datenmigration Stammdaten','Workshop Einkauf','Testlauf Buchhaltung','Schnittstellen prüfen',''],
  'PRJ-103':['Teammeeting','Weiterbildung','Monatsabschluss','Planung Q1',''],

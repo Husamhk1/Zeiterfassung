@@ -79,6 +79,23 @@ class DaoTest {
     }
 
     @Test
+    void buchungenNachKundeFiltern() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project a1 = projects.create(new Project("A1", "Shop", "Hoffmann AG", null));
+        Project a2 = projects.create(new Project("A2", "App", "Hoffmann AG", null));
+        Project b1 = projects.create(new Project("B1", "Website", "Schulz GmbH", null));
+        LocalDate day = LocalDate.of(2026, 12, 15);
+        records.create(TimeRecord.of(e.getId(), a1.getId(), day, "8:00", "10:00", 0, null));
+        records.create(TimeRecord.of(e.getId(), a2.getId(), day, "10:00", "12:00", 0, null));
+        records.create(TimeRecord.of(e.getId(), b1.getId(), day, "13:00", "17:00", 0, null));
+        assertEquals(2, records.find(null, null, "Hoffmann AG", null, null).size());
+        assertEquals(1, records.find(e.getId(), null, "Schulz GmbH", day, day).size());
+        assertEquals(1, records.find(null, a2.getId(), "Hoffmann AG", null, null).size());
+        assertEquals(0, records.find(null, b1.getId(), "Hoffmann AG", null, null).size());
+        assertEquals(3, records.find(null, null, "", null, null).size()); // leer = alle
+    }
+
+    @Test
     void alteDatenbankBekommtKundenSpalteBeimStart() throws SQLException {
         // Datenbank im alten Stand: projects ohne kunde_name, mit einem bestehenden Projekt
         Database alt = new Database(tempDir.resolve("alt.db"));

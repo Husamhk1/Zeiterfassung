@@ -15,7 +15,8 @@ Funktionen:
   **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken; jede Buchung lässt sich dort direkt
   **bearbeiten oder löschen**. „Anschließend buchen“ setzt den Beginn auf das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
   aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
-- Buchungen ansehen, nach Mitarbeiter, Projekt und Monat filtern, mit Summen
+- Buchungen ansehen, nach Mitarbeiter, **Kunde**, Projekt und Monat filtern, mit Summen; Spalte „Kunde“ in der
+  Liste. Bei gewähltem Kunden zeigt die Projektauswahl nur dessen Projekte; Grafik und Export folgen dem Filter
 - **Grafik „Geleistete Stunden im Vergleich zum Vorjahr“:** kumulierter Verlauf gegenüber dem Vorjahr
   (mit denselben Filtern), Summen und Differenz (im laufenden Zeitraum bis zum heutigen Tag),
   Werte pro Tag beim Überfahren, umschaltbar auf eine Tabelle
@@ -202,7 +203,7 @@ gebucht haben (`bookable: false`). **Anlegen** dürfen alle (neue Projekte sind 
 | GET     | `/api/projects`              | alle Projekte                                              |
 | POST    | `/api/projects`              | Projekt anlegen                                            |
 | GET/PUT/DELETE | `/api/projects/{id}`  | lesen / ändern / löschen                                   |
-| GET     | `/api/time-records`          | Buchungen, Filter: `employeeId`, `projectId`, `from`, `to` |
+| GET     | `/api/time-records`          | Buchungen, Filter: `employeeId`, `projectId`, `kunde`, `from`, `to` |
 | POST    | `/api/time-records`          | Buchung anlegen                                            |
 | GET/PUT/DELETE | `/api/time-records/{id}` | lesen / ändern / löschen                                |
 

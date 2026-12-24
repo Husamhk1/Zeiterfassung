@@ -13,10 +13,10 @@ export function monthLabel(month) {
 }
 
 /** Titel und Dateiname aus den Filtern, z. B. "Zeitnachweis Erika Musterfrau – Dezember 2026". */
-function describe({ employee, project, month }) {
-  const subject = employee || project || 'Alle Mitarbeiter';
+function describe({ employee, project, kunde, month }) {
+  const subject = employee || project || (kunde ? `Kunde ${kunde}` : 'Alle Mitarbeiter');
   const title = `Zeitnachweis ${subject} – ${monthLabel(month)}`;
-  const file = ['Zeiten', employee || project || 'alle', month || 'gesamt']
+  const file = ['Zeiten', employee || project || kunde || 'alle', month || 'gesamt']
     .join('_')
     .replace(/[^\p{L}\p{N}_-]+/gu, '-');
   return { title, file };
@@ -42,7 +42,7 @@ function download(blob, filename) {
 /**
  * @param records   Buchungen wie von der API
  * @param names     { employee(id), project(id) } → Anzeigename
- * @param filter    { employee, project, month } Anzeigenamen der aktiven Filter (oder leer)
+ * @param filter    { employee, project, kunde, month } Anzeigenamen der aktiven Filter (oder leer)
  */
 export async function exportExcel(records, names, filter) {
   const { default: ExcelJS } = await import('exceljs');
@@ -73,7 +73,7 @@ export async function exportExcel(records, names, filter) {
   ws.getCell('A1').value = `${BRAND.company} · ${title}`;
   ws.getCell('A1').font = { size: 14, bold: true, color: { argb: 'FF1F2023' } };
   ws.mergeCells('A2:I2');
-  ws.getCell('A2').value = `Erstellt am ${new Date().toLocaleDateString('de-DE')} · ${records.length} Buchungen`;
+  ws.getCell('A2').value = `${filter.kunde ? `Kunde: ${filter.kunde} · ` : ''}Erstellt am ${new Date().toLocaleDateString('de-DE')} · ${records.length} Buchungen`;
   ws.getCell('A2').font = { color: { argb: 'FF666666' } };
 
   const header = ws.getRow(4);
@@ -182,6 +182,7 @@ export async function exportPdf(records, names, filter) {
   const filterInfo = [
     `Mitarbeiter: ${filter.employee || 'alle'}`,
     `Projekt: ${filter.project || 'alle'}`,
+    `Kunde: ${filter.kunde || 'alle'}`,
     `Zeitraum: ${monthLabel(filter.month)}`,
     `Erstellt am ${new Date().toLocaleDateString('de-DE')}`,
   ].join('   ·   ');

@@ -332,6 +332,7 @@ select.compact { min-height: 34px; padding: 5px 10px; width: auto; }
 
 /* Projektspalte: Nummer und Name in einer Zeile, bei Platzmangel mit … gekürzt */
 .project-cell { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell-kunde { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 td.muted { min-width: 140px; }
 
 /* ---------- Symbol-Knöpfe in Tabellen ---------- */
@@ -358,6 +359,7 @@ td.muted { min-width: 140px; }
   .records-table td.cell-hours { grid-column: 2; grid-row: 1; font-size: 16px; color: var(--accent-text); }
   .records-table td[data-label="Mitarbeiter"], .records-table td.project-cell, .records-table td.cell-comment { grid-column: 1 / -1; }
   .records-table td.project-cell { white-space: normal; }
+  .records-table td.cell-kunde { grid-column: 1 / -1; color: var(--muted); font-size: 13px; margin-top: -2px; }
   .records-table td[data-label="Zeit"]::after { content: ''; }
   .records-table td[data-label="Pause"] { text-align: left; color: var(--muted); grid-column: 2; }
   .records-table td.cell-comment:empty { display: none; }

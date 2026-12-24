@@ -98,6 +98,14 @@ public class TimeRecordDao {
      * {@code from}/{@code to} beziehen sich auf den Starttag und sind inklusive.
      */
     public List<TimeRecord> find(Integer employeeId, Integer projectId, LocalDate from, LocalDate to) {
+        return find(employeeId, projectId, null, from, to);
+    }
+
+    /**
+     * Wie oben, zusätzlich nach Kunde: nur Buchungen auf Projekte mit genau diesem {@code kunde_name}.
+     * {@code kunde = null} oder leer = alle Kunden.
+     */
+    public List<TimeRecord> find(Integer employeeId, Integer projectId, String kunde, LocalDate from, LocalDate to) {
         StringBuilder sql = new StringBuilder("SELECT * FROM time_records WHERE 1 = 1");
         List<Object> params = new ArrayList<>();
         if (employeeId != null) {
@@ -107,6 +115,10 @@ public class TimeRecordDao {
         if (projectId != null) {
             sql.append(" AND project_id = ?");
             params.add(projectId);
+        }
+        if (kunde != null && !kunde.isBlank()) {
+            sql.append(" AND project_id IN (SELECT project_id FROM projects WHERE kunde_name = ?)");
+            params.add(kunde.trim());
         }
         if (from != null) {
             sql.append(" AND start_time >= ?");
