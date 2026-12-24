@@ -64,7 +64,7 @@ class DaoTest {
 
     @Test
     void projektnummerUndNameSindNichtVertauscht() {
-        Project p = projects.create(new Project("SDLZ103893", "Siegen", "Beschreibung"));
+        Project p = projects.create(new Project("SDLZ103893", "Siegen","Kunde1" ,"Beschreibung"));
         Project loaded = projects.findById(p.getId()).orElseThrow();
         assertEquals("SDLZ103893", loaded.getProjectNumber());
         assertEquals("Siegen", loaded.getProjectName());
@@ -73,7 +73,7 @@ class DaoTest {
     @Test
     void zeitbuchungWirdMitAllenFeldernKorrektGespeichert() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt","Kunde1", null));
         TimeRecord t = records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 15),
                 "8:00", "17:00", 60, "testcomment"));
 
@@ -87,7 +87,7 @@ class DaoTest {
 
     @Test
     void buchungFuerUnbekanntenMitarbeiterWirdAbgelehnt() {
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt","Kunde1", null));
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> records.create(
                 TimeRecord.of(13212, p.getId(), LocalDate.of(2026, 12, 15), "9:00", "18:00", 0, null)));
         assertEquals("Mitarbeiter 13212 existiert nicht", ex.getMessage());
@@ -112,7 +112,7 @@ class DaoTest {
     @Test
     void summeDerArbeitszeitImZeitraum() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt", "Kunde1",null));
         records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 1), "8:00", "17:00", 60, null));
         records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 31), "9:00", "13:30", 0, null));
         records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2027, 1, 1), "9:00", "17:00", 0, null));
@@ -140,7 +140,7 @@ class DaoTest {
     @Test
     void mitarbeiterMitBuchungenKannNichtGeloeschtWerden() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt","Kunde1", null));
         records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 15), "8:00", "9:00", 0, null));
         assertThrows(DataAccessException.class, () -> employees.delete(e.getId()));
         assertThrows(DataAccessException.class, () -> projects.delete(p.getId()));
@@ -149,7 +149,7 @@ class DaoTest {
     @Test
     void buchungAendernUndLoeschen() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt","Kunde1", null));
         TimeRecord t = records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 15), "8:00", "9:00", 0, null));
         assertTrue(records.update(t.getId(),
                 TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 16), "10:00", "12:30", 15, "geändert")));
@@ -164,8 +164,8 @@ class DaoTest {
     void suchenMitOptionalenFiltern() {
         Employee a = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
         Employee b = employees.create(new Employee("Erika", "Musterfrau", "erika@example.com", null));
-        Project p1 = projects.create(new Project("P1", "Projekt 1", null));
-        Project p2 = projects.create(new Project("P2", "Projekt 2", null));
+        Project p1 = projects.create(new Project("P1", "Projekt 1","Kunde1", null));
+        Project p2 = projects.create(new Project("P2", "Projekt 2", "Kunde1",null));
         records.create(TimeRecord.of(a.getId(), p1.getId(), LocalDate.of(2026, 11, 30), "8:00", "9:00", 0, null));
         records.create(TimeRecord.of(a.getId(), p2.getId(), LocalDate.of(2026, 12, 1), "8:00", "9:00", 0, null));
         records.create(TimeRecord.of(b.getId(), p1.getId(), LocalDate.of(2026, 12, 2), "8:00", "9:00", 0, null));
@@ -180,7 +180,7 @@ class DaoTest {
     @Test
     void projektOhneZuordnungIstFuerAlleOffen() {
         Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
-        Project p = projects.create(new Project("P1", "Offen", null));
+        Project p = projects.create(new Project("P1", "Offen", "Kunde1",null));
         assertTrue(projects.findMemberIds(p.getId()).isEmpty());
         assertTrue(projects.isOpenFor(p.getId(), a.getId()));
     }
@@ -189,7 +189,7 @@ class DaoTest {
     void zugeordnetesProjektNurFuerMitglieder() {
         Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
         Employee b = employees.create(new Employee("Ben", "B", "ben@example.com", null));
-        Project p = projects.create(new Project("P1", "Nur Anna", null));
+        Project p = projects.create(new Project("P1", "Nur Anna","Kunde1", null));
         projects.setMembers(p.getId(), List.of(a.getId(), a.getId())); // doppelte IDs stören nicht
         assertEquals(List.of(a.getId()), projects.findMemberIds(p.getId()));
         assertTrue(projects.isOpenFor(p.getId(), a.getId()));
@@ -203,9 +203,9 @@ class DaoTest {
     void sichtbareProjekteEinesMitarbeiters() {
         Employee a = employees.create(new Employee("Anna", "A", "anna@example.com", null));
         Employee b = employees.create(new Employee("Ben", "B", "ben@example.com", null));
-        Project offen = projects.create(new Project("P1", "Offen", null));
-        Project nurAnna = projects.create(new Project("P2", "Nur Anna", null));
-        Project nurBen = projects.create(new Project("P3", "Nur Ben", null));
+        Project offen = projects.create(new Project("P1", "Offen","Kunde1", null));
+        Project nurAnna = projects.create(new Project("P2", "Nur Anna","Kunde1", null));
+        Project nurBen = projects.create(new Project("P3", "Nur Ben", "Kunde1",null));
         // Ben hat auf P2 gebucht, bevor es Anna zugeordnet wurde
         records.create(TimeRecord.of(b.getId(), nurAnna.getId(), LocalDate.of(2026, 12, 1), "8:00", "9:00", 0, null));
         projects.setMembers(nurAnna.getId(), List.of(a.getId()));
@@ -224,7 +224,7 @@ class DaoTest {
 
     @Test
     void zuordnungMitUnbekanntemMitarbeiterWirdAbgelehnt() {
-        Project p = projects.create(new Project("P1", "Projekt", null));
+        Project p = projects.create(new Project("P1", "Projekt", "Kunde1",null));
         assertThrows(DataAccessException.class, () -> projects.setMembers(p.getId(), List.of(999)));
         assertTrue(projects.findMemberIds(p.getId()).isEmpty()); // Transaktion zurückgerollt
     }
@@ -232,7 +232,7 @@ class DaoTest {
     @Test
     void ueberschneidendeBuchungWirdAbgelehnt() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Kunde A", null));
+        Project p = projects.create(new Project("P1", "Kunde A", "Kunde1",null));
         LocalDate day = LocalDate.of(2026, 12, 17);
         records.create(TimeRecord.of(e.getId(), p.getId(), day, "8:00", "11:30", 0, null));
         records.create(TimeRecord.of(e.getId(), p.getId(), day, "11:30", "15:00", 0, null)); // anschließend: ok
@@ -245,7 +245,7 @@ class DaoTest {
     @Test
     void nachtschichtZaehltAuchAmFolgetag() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
-        Project p = projects.create(new Project("P1", "Kunde A", null));
+        Project p = projects.create(new Project("P1", "Kunde A", "Kunde1",null));
         records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 16), "22:00", "6:00", 30, null));
         assertThrows(timesheet.model.OverlapException.class,
                 () -> records.create(TimeRecord.of(e.getId(), p.getId(), LocalDate.of(2026, 12, 17), "5:00", "9:00", 0, null)));

@@ -221,6 +221,6 @@ public class ProjectDao {
 
     private static Project map(ResultSet rs) throws SQLException {
         return new Project(rs.getInt("project_id"), rs.getString("project_number"),
-                rs.getString("project_name"), rs.getString("description"));
+                rs.getString("project_name"),rs.getString("kunde_name") ,rs.getString("description"));
     }
 }
