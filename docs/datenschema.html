@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+  :root { --ink:#24262b; --muted:#6b6f78; --line:#d9dadd; --soft:#f4f4f2; --orange:#e8850f; --orange-soft:#fff3e3; --anth:#2b2d31; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#fff; font-family: "Fira Sans", "DejaVu Sans", sans-serif; color:var(--ink); }
+  #canvas { position:relative; width:1500px; height:1080px; background:#fbfbfa; }
+  h1 { position:absolute; left:48px; top:26px; margin:0; font-size:26px; font-weight:600; letter-spacing:-.2px; }
+  .sub { position:absolute; left:48px; top:64px; font-size:14px; color:var(--muted); }
+  .brand { position:absolute; right:48px; top:30px; font-size:13px; color:var(--muted); text-align:right; line-height:1.5; }
+  .brand b { color:var(--orange); font-weight:600; }
+  .table { position:absolute; width:370px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.04); overflow:hidden; z-index:2; }
+  .thead { background:var(--anth); color:#fff; padding:10px 14px; display:flex; align-items:baseline; justify-content:space-between; }
+  .thead .name { font-weight:600; font-size:16px; font-family:"DejaVu Sans Mono", monospace; letter-spacing:-.3px; }
+  .thead .de { font-size:12.5px; color:#c9cbd0; }
+  .row { display:grid; grid-template-columns: 46px 1fr auto; align-items:center; padding:6px 14px; border-top:1px solid #efefed; font-size:13.5px; min-height:31px; }
+  .row:first-of-type { border-top:none; }
+  .col { font-family:"DejaVu Sans Mono", monospace; font-size:13px; }
+  .type { color:var(--muted); font-size:11.5px; text-align:right; white-space:nowrap; }
+  .tag { display:inline-block; font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; letter-spacing:.3px; }
+  .pk { background:var(--orange); color:#fff; }
+  .fk { background:#fff; color:var(--anth); border:1px solid var(--anth); }
+  .row.is-pk { background:var(--orange-soft); }
+  .note { color:var(--muted); font-size:11px; font-style:italic; }
+  .uq { color:var(--orange); font-weight:700; font-size:10px; margin-left:6px; }
+  svg#links { position:absolute; inset:0; z-index:1; overflow:visible; }
+  .rel-label { font-size:12px; fill:var(--ink); paint-order:stroke; stroke:#fbfbfa; stroke-width:5px; stroke-linejoin:round; }
+  .pill-label { font-size:11.5px; fill:#24262b; font-weight:500; } .pill-sub { font-size:9.5px; fill:#6b6f78; letter-spacing:.3px; }
+  .rel-sub { font-size:10.5px; fill:var(--muted); paint-order:stroke; stroke:#fbfbfa; stroke-width:5px; stroke-linejoin:round; }
+  .legend, .rules { position:absolute; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; font-size:12.5px; line-height:1.55; z-index:2; }
+  .legend h3, .rules h3 { margin:0 0 6px; font-size:13px; font-weight:600; }
+  .legend svg { vertical-align:middle; margin-right:6px; }
+  .rules ul { margin:0; padding-left:16px; }
+  .rules li { margin:2px 0; }
+  code { font-family:"DejaVu Sans Mono", monospace; font-size:11.5px; background:var(--soft); padding:0 4px; border-radius:3px; }
+</style></head>
+<body><div id="canvas">
+<h1>Datenschema Zeiterfassung</h1>
+<div class="sub">SQLite · 7 Tabellen · aus <code>src/main/resources/schema.sql</code> · Stand 25.12.2026</div>
+<div class="brand"><b>TRADUI</b> Technologies<br>Zeiterfassung</div>
+<svg id="links"></svg>
+</div>
+<script>
+const T = {
+  employees: { x:40, y:110, de:'Mitarbeiter', cols:[
+    ['employee_id','INTEGER','pk'], ['first_name','TEXT · NOT NULL'], ['last_name','TEXT · NOT NULL'],
+    ['email','TEXT · NOT NULL','','UNIQUE'], ['position','TEXT']]},
+  time_records: { x:565, y:110, de:'Zeitbuchungen', cols:[
+    ['time_record_id','INTEGER','pk'], ['employee_id','INTEGER · NOT NULL','fk'], ['project_id','INTEGER · NOT NULL','fk'],
+    ['start_time','TEXT · NOT NULL'], ['end_time','TEXT · NOT NULL'], ['break_minutes','INTEGER · ≥ 0'], ['comment','TEXT']],
+    note:'CHECK end_time > start_time · Index (employee_id, start_time)'},
+  projects: { x:1090, y:110, de:'Projekte', cols:[
+    ['project_id','INTEGER','pk'], ['project_number','TEXT · NOT NULL','','UNIQUE'], ['project_name','TEXT · NOT NULL'],
+    ['kunde_name','TEXT'], ['description','TEXT']]},
+  users: { x:40, y:470, de:'Benutzerkonten', cols:[
+    ['user_id','INTEGER','pk'], ['email','TEXT · NOT NULL','','UNIQUE'], ['password_hash','TEXT · PBKDF2'],
+    ['role','ADMIN | EMPLOYEE'], ['employee_id','INTEGER · NOT NULL','fk','UNIQUE'], ['created_at','TEXT · NOT NULL']]},
+  project_members: { x:565, y:470, de:'Projekt-Zuordnung', cols:[
+    ['project_id','INTEGER','pkfk'], ['employee_id','INTEGER','pkfk']],
+    note:'Kein Eintrag = Projekt ist für alle offen'},
+  auth_tokens: { x:40, y:820, de:'Anmelde-Tokens', cols:[
+    ['token_hash','TEXT · SHA-256','pk'], ['user_id','INTEGER · NOT NULL','fk'], ['expires_at','TEXT · NOT NULL']]},
+  role_requests: { x:565, y:700, de:'Anfragen Admin-Rechte', cols:[
+    ['request_id','INTEGER','pk'], ['user_id','INTEGER · NOT NULL','fk'], ['reason','TEXT'],
+    ['status','PENDING | APPROVED | …'], ['created_at','TEXT · NOT NULL'], ['decided_at','TEXT'], ['decided_by','INTEGER','fk']],
+    note:'Höchstens eine offene Anfrage je Benutzer'},
+};
+const canvas = document.getElementById('canvas');
+const rowEl = {};
+for (const [name, t] of Object.entries(T)) {
+  const d = document.createElement('div'); d.className = 'table'; d.style.left = t.x + 'px'; d.style.top = t.y + 'px'; d.id = 't-' + name;
+  let html = `<div class="thead"><span class="name">${name}</span><span class="de">${t.de}</span></div>`;
+  for (const [c, type, key, uq] of t.cols) {
+    const tags = key === 'pk' ? '<span class="tag pk">PK</span>' : key === 'fk' ? '<span class="tag fk">FK</span>'
+      : key === 'pkfk' ? '<span class="tag pk">PK</span>' : '';
+    const fk2 = key === 'pkfk' ? ' <span class="tag fk">FK</span>' : '';
+    html += `<div class="row${key && key.startsWith('pk') ? ' is-pk' : ''}" data-col="${name}.${c}"><span>${tags}</span>`
+      + `<span class="col">${c}${fk2}${uq ? `<span class="uq">${uq}</span>` : ''}</span><span class="type">${type}</span></div>`;
+  }
+  if (t.note) html += `<div class="row"><span></span><span class="note" style="grid-column: 2 / 4">${t.note}</span></div>`;
+  d.innerHTML = html; canvas.appendChild(d);
+}
+// Legende und Regeln
+canvas.insertAdjacentHTML('beforeend', `
+<div class="legend" style="left:1090px; top:470px; width:370px">
+  <h3>Legende</h3>
+  <div><span class="tag pk">PK</span> Primärschlüssel &nbsp; <span class="tag fk">FK</span> Fremdschlüssel<br><span class="uq" style="margin:0">UNIQUE</span> Wert darf nur einmal vorkommen</div>
+  <div style="margin-top:6px"><svg width="56" height="16"><path d="M2 8 H54" stroke="#24262b" stroke-width="1.6"/><path d="M8 2 V14 M12 2 V14" stroke="#24262b" stroke-width="1.6"/><path d="M54 2 L42 8 L54 14" fill="none" stroke="#24262b" stroke-width="1.6"/></svg>genau eins ─── viele</div>
+  <div><svg width="56" height="16"><path d="M2 8 H54" stroke="#24262b" stroke-width="1.6"/><path d="M8 2 V14 M12 2 V14 M44 2 V14 M48 2 V14" stroke="#24262b" stroke-width="1.6"/></svg>genau eins ─── genau eins</div>
+  <div><svg width="56" height="16"><path d="M2 8 H54" stroke="#24262b" stroke-width="1.6" stroke-dasharray="4 3"/><circle cx="12" cy="8" r="4" fill="#fff" stroke="#24262b" stroke-width="1.6"/><path d="M6 2 V14" stroke="#24262b" stroke-width="1.6"/></svg>optional (darf leer sein)</div>
+  <div style="margin-top:6px; color:#6b6f78">Löschen: <b style="color:#24262b">CASCADE</b> löscht mit · <b style="color:#24262b">SET NULL</b> leert das Feld · sonst gesperrt, solange Daten darauf zeigen</div>
+</div>
+<div class="rules" style="left:1090px; top:700px; width:370px">
+  <h3>Regeln, die die App zusätzlich prüft</h3>
+  <ul>
+    <li>Buchungen eines Mitarbeiters dürfen sich nur überschneiden, wenn die Projekte <b>verschiedene Kunden</b> haben (<code>TimeRecordService</code>).</li>
+    <li>Ohne Admin-Rechte nur auf offene oder zugeordnete Projekte buchen.</li>
+    <li>Passwortwechsel löscht alle anderen <code>auth_tokens</code> des Kontos.</li>
+    <li>Der letzte Admin kann nicht herabgestuft oder gelöscht werden.</li>
+  </ul>
+</div>`);
+
+// Beziehungen: von (viele / FK) → nach (eins / PK)
+const R = [
+  // Reihenfolge der senkrechten Linien so gewählt, dass sich keine Verbindungen kreuzen
+  { from:'time_records.employee_id', fromSide:'L', to:'employees.employee_id', toSide:'R', gx:532, label:'bucht', many:true, dy:-7 },
+  { from:'project_members.employee_id', fromSide:'L', to:'employees.employee_id', toSide:'R', gx:505, label:'zugeordnet', sub:'CASCADE', many:true, dy:7 },
+  { from:'role_requests.user_id', fromSide:'L', to:'users.user_id', toSide:'R', gx:478, label:'stellt', sub:'CASCADE', many:true, dy:-7, at:0.5 },
+  { from:'role_requests.decided_by', fromSide:'L', to:'users.user_id', toSide:'R', gx:448, label:'entscheidet', sub:'SET NULL', many:true, optional:true, dy:7, at:0.12 },
+  { from:'time_records.project_id', fromSide:'R', to:'projects.project_id', toSide:'L', gx:985, label:'auf Projekt', many:true, dy:-7 },
+  { from:'project_members.project_id', fromSide:'R', to:'projects.project_id', toSide:'L', gx:1040, label:'gehört zu', sub:'CASCADE', many:true, dy:7 },
+  { from:'users.employee_id', fromSide:'L', to:'employees.employee_id', toSide:'L', gx:22, label:'Konto von', sub:'1 : 1', many:false, vlabel:true },
+  { from:'auth_tokens.user_id', fromSide:'L', to:'users.user_id', toSide:'L', gx:22, label:'angemeldet', sub:'CASCADE', many:true, vlabel:true },
+];
+const svg = document.getElementById('links'); const NS = 'http://www.w3.org/2000/svg';
+const cr = canvas.getBoundingClientRect();
+function anchor(col, side) {
+  const el = document.querySelector(`[data-col="${col}"]`); const r = el.getBoundingClientRect(); const tb = el.closest('.table').getBoundingClientRect();
+  return { x: (side === 'L' ? tb.left : tb.right) - cr.left, y: r.top + r.height / 2 - cr.top };
+}
+function add(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+const C = '#24262b';
+for (const rel of R) {
+  const a = anchor(rel.from, rel.fromSide), b = anchor(rel.to, rel.toSide);
+  b.y += rel.dy || 0;
+  const d = `M${a.x} ${a.y} H${rel.gx} V${b.y} H${b.x}`;
+  add('path', { d, fill:'none', stroke:C, 'stroke-width':1.6, 'stroke-dasharray': rel.optional ? '5 4' : 'none', 'stroke-linejoin':'round' });
+  const dA = rel.fromSide === 'L' ? -1 : 1, dB = rel.toSide === 'L' ? -1 : 1;
+  if (rel.optional) {
+    add('path', { d:`M${b.x + dB*8} ${b.y-5} V${b.y+5}`, stroke:C, 'stroke-width':1.6 });
+    add('circle', { cx:b.x + dB*15, cy:b.y, r:3.5, fill:'#fbfbfa', stroke:C, 'stroke-width':1.6 });
+  } else {
+    add('path', { d:`M${b.x + dB*8} ${b.y-5} V${b.y+5} M${b.x + dB*12} ${b.y-5} V${b.y+5}`, stroke:C, 'stroke-width':1.6 });
+  }
+  if (rel.many) add('path', { d:`M${a.x} ${a.y-7} L${a.x + dA*12} ${a.y} L${a.x} ${a.y+7}`, fill:'none', stroke:C, 'stroke-width':1.6 });
+  else add('path', { d:`M${a.x + dA*8} ${a.y-6} V${a.y+6} M${a.x + dA*12} ${a.y-6} V${a.y+6}`, stroke:C, 'stroke-width':1.6 });
+  if (rel.vlabel) {
+    const lx = rel.gx + 6, ly = (a.y + b.y) / 2;
+    add('text', { x:lx, y:ly, 'text-anchor':'start', class:'rel-label' }).textContent = rel.label;
+    add('text', { x:lx, y:ly + 14, 'text-anchor':'start', class:'rel-sub' }).textContent = rel.sub;
+  } else {
+    // Schild mitten auf dem senkrechten Abschnitt
+    const cy = a.y + (b.y - a.y) * (rel.at ?? 0.5);
+    const g = document.createElementNS(NS, 'g'); svg.appendChild(g);
+    const bg = document.createElementNS(NS, 'rect'); g.appendChild(bg);
+    const t1 = document.createElementNS(NS, 'text'); t1.setAttribute('x', rel.gx); t1.setAttribute('y', rel.sub ? cy - 2 : cy + 4);
+    t1.setAttribute('text-anchor', 'middle'); t1.setAttribute('class', 'pill-label'); t1.textContent = rel.label; g.appendChild(t1);
+    if (rel.sub) { const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', rel.gx); t2.setAttribute('y', cy + 11);
+      t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('class', 'pill-sub'); t2.textContent = rel.sub; g.appendChild(t2); }
+    const bb = g.getBBox();
+    Object.entries({ x: bb.x - 6, y: bb.y - 3, width: bb.width + 12, height: bb.height + 6, rx: 6, fill: '#fff', stroke: '#d9dadd' })
+      .forEach(([k, v]) => bg.setAttribute(k, v));
+  }
+}
+const bottom = Math.max(...[...document.querySelectorAll('.table,.legend,.rules')].map(e => e.getBoundingClientRect().bottom - cr.top));
+canvas.style.height = (bottom + 40) + 'px';
+document.body.dataset.ready = '1';
+</script></body></html>
