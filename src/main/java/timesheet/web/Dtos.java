@@ -34,20 +34,21 @@ public final class Dtos {
      * Projekt. {@code memberIds}: zugeordnete Mitarbeiter (nur für Admins, leer = für alle offen).
      * {@code bookable}: darf der angemeldete Benutzer auf das Projekt buchen?
      */
-    public record ProjectDto(Integer id, String projectNumber, String projectName, String kundeName,String description,
+    public record ProjectDto(Integer id, String projectNumber, String projectName, String kundeName, String description,
                              List<Integer> memberIds, Boolean bookable) {
 
         public static ProjectDto from(Project p) {
-            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(),p.getKundeName(), p.getDescription(), null, true);
+            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(), p.getKundeName(), p.getDescription(), null, true);
         }
 
         public static ProjectDto from(Project p, List<Integer> memberIds, boolean bookable) {
-            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(),p.getKundeName(), p.getDescription(),
+            return new ProjectDto(p.getId(), p.getProjectNumber(), p.getProjectName(), p.getKundeName(), p.getDescription(),
                     memberIds, bookable);
         }
 
         public Project toModel() {
-            return new Project(projectNumber, projectName,kundeName, blankToNull(description));
+            // Beim Anlegen und Ändern ist der Kunde Pflicht
+            return new Project(projectNumber, projectName, requireKunde(kundeName), blankToNull(description));
         }
     }
 
@@ -96,6 +97,13 @@ public final class Dtos {
         } catch (DateTimeParseException e) {
             throw new IllegalArgumentException("Ungültiges Datum: '" + value + "' (erwartet: JJJJ-MM-TT)", e);
         }
+    }
+
+    static String requireKunde(String kundeName) {
+        if (kundeName == null || kundeName.isBlank()) {
+            throw new IllegalArgumentException("Kunde darf nicht leer sein");
+        }
+        return kundeName.trim();
     }
 
     static String blankToNull(String s) {

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS projects (
     project_id     INTEGER PRIMARY KEY AUTOINCREMENT,
     project_number TEXT NOT NULL UNIQUE,
     project_name   TEXT NOT NULL,
+    kunde_name     TEXT,          -- Kunde des Projekts (bestehende DBs bekommen die Spalte beim Start, siehe Database.migrate)
     description    TEXT
 );
 

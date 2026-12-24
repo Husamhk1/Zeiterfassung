@@ -35,6 +35,8 @@ Funktionen:
 - **Export als Excel und PDF** – für einen Mitarbeiter, ein Projekt oder alle, jeweils für den gewählten Monat
   (Excel mit Summenformeln und Blatt „Summen“, PDF als Zeitnachweis mit Unterschriftenfeldern)
 - Mitarbeiter und Projekte anlegen, bearbeiten und löschen
+- **Kunde je Projekt** (Spalte `kunde_name`): Pflichtfeld beim Anlegen und Ändern. Projekte von vorher haben
+  noch keinen Kunden; beim Bearbeiten wird er nachgetragen
 
 ## Voraussetzungen
 
@@ -140,6 +142,11 @@ In `src/main/resources/application.properties`:
 | `zeiterfassung.login-hours` | `12`                   | Gültigkeit einer Anmeldung (Std.)  |
 | `zeiterfassung.demo` | `false`                       | Beispieldaten beim Start anlegen   |
 | `server.port`        | `8080`                        | Port des Webservers                |
+
+**Neue Spalten in bestehenden Datenbanken:** `schema.sql` legt Tabellen nur an, wenn sie fehlen
+(`CREATE TABLE IF NOT EXISTS`) – eine neue Spalte kommt so nicht in eine vorhandene Datenbank. Dafür gibt es
+`Database.migrate()`: Dort wird sie mit `addColumnIfMissing(...)` beim Start ergänzt (Beispiel: `projects.kunde_name`).
+Neue Spalte also immer an **beiden** Stellen eintragen: in `schema.sql` und in `migrate()`.
 
 Alles lässt sich auch beim Start überschreiben, z. B. `--zeiterfassung.db=C:\daten\zeit.db`
 oder über die Umgebungsvariable `ZEITERFASSUNG_DB`.

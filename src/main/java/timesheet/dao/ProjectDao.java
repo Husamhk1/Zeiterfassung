@@ -27,12 +27,13 @@ public class ProjectDao {
     }
 
     public Project create(Project p) {
-        String sql = "INSERT INTO projects (project_number, project_name, description) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO projects (project_number, project_name, kunde_name, description) VALUES (?, ?, ?, ?)";
         try (Connection conn = db.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, p.getProjectNumber());
             ps.setString(2, p.getProjectName());
-            ps.setString(3, p.getDescription());
+            ps.setString(3, p.getKundeName());
+            ps.setString(4, p.getDescription());
             ps.executeUpdate();
             p.setId(DaoUtil.generatedId(ps));
             return p;
@@ -71,12 +72,13 @@ public class ProjectDao {
 
     /** Ändert ein Projekt. Gibt {@code false} zurück, wenn es die ID nicht gibt. */
     public boolean update(int id, Project p) {
-        String sql = "UPDATE projects SET project_number = ?, project_name = ?, description = ? WHERE project_id = ?";
+        String sql = "UPDATE projects SET project_number = ?, project_name = ?, kunde_name = ?, description = ? WHERE project_id = ?";
         try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, p.getProjectNumber());
             ps.setString(2, p.getProjectName());
-            ps.setString(3, p.getDescription());
-            ps.setInt(4, id);
+            ps.setString(3, p.getKundeName());
+            ps.setString(4, p.getDescription());
+            ps.setInt(5, id);
             boolean found = ps.executeUpdate() == 1;
             if (found) {
                 p.setId(id);
@@ -221,6 +223,6 @@ public class ProjectDao {
 
     private static Project map(ResultSet rs) throws SQLException {
         return new Project(rs.getInt("project_id"), rs.getString("project_number"),
-                rs.getString("project_name"),rs.getString("kunde_name") ,rs.getString("description"));
+                rs.getString("project_name"), rs.getString("kunde_name"), rs.getString("description"));
     }
 }

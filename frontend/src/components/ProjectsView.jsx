@@ -7,6 +7,7 @@ import { UserPlus } from 'lucide-react';
 const PROJECT_FIELDS = [
   { name: 'projectNumber', label: 'Projektnummer', required: true },
   { name: 'projectName', label: 'Projektname', required: true },
+  { name: 'kundeName', label: 'Kunde', required: true },
   { name: 'description', label: 'Beschreibung', wide: true },
 ];
 
