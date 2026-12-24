@@ -7,6 +7,7 @@ import java.util.List;
 import timesheet.model.Employee;
 import timesheet.model.Project;
 import timesheet.model.TimeRecord;
+import timesheet.model.Validation;
 
 /**
  * Datenobjekte für die REST-API (JSON). Getrennt von den Modellklassen, damit das
@@ -26,7 +27,7 @@ public final class Dtos {
         }
 
         public Employee toModel() {
-            return new Employee(firstName, lastName, email, blankToNull(position));
+            return new Employee(firstName, lastName, email, position);
         }
     }
 
@@ -48,7 +49,7 @@ public final class Dtos {
 
         public Project toModel() {
             // Beim Anlegen und Ändern ist der Kunde Pflicht
-            return new Project(projectNumber, projectName, requireKunde(kundeName), blankToNull(description));
+            return new Project(projectNumber, projectName, Validation.requireText(kundeName, "Kunde"), description);
         }
     }
 
@@ -77,7 +78,7 @@ public final class Dtos {
                 throw new IllegalArgumentException("Bitte ein Projekt auswählen");
             }
             return TimeRecord.of(employeeId, projectId, parseDate(date), startTime, endTime,
-                    breakMinutes == null ? 0 : breakMinutes, blankToNull(comment));
+                    breakMinutes == null ? 0 : breakMinutes, Validation.blankToNull(comment));
         }
     }
 
@@ -99,14 +100,4 @@ public final class Dtos {
         }
     }
 
-    static String requireKunde(String kundeName) {
-        if (kundeName == null || kundeName.isBlank()) {
-            throw new IllegalArgumentException("Kunde darf nicht leer sein");
-        }
-        return kundeName.trim();
-    }
-
-    static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
 }

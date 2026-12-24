@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import timesheet.auth.AuthService;
 import timesheet.auth.AuthService.Session;
+import timesheet.auth.AuthService;
 import timesheet.auth.User;
 import timesheet.dao.EmployeeDao;
 import timesheet.web.Dtos.EmployeeDto;
@@ -71,8 +71,9 @@ public class AuthController {
     @PostMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@RequestAttribute(AuthInterceptor.CURRENT_USER) User user,
-                               @RequestBody PasswordChangeRequest req) {
-        auth.changePassword(user, req.oldPassword(), req.newPassword());
+                               @RequestBody PasswordChangeRequest req, HttpServletRequest request) {
+        // Alle anderen Sitzungen werden abgemeldet, diese bleibt angemeldet
+        auth.changePassword(user, req.oldPassword(), req.newPassword(), AuthInterceptor.bearerToken(request));
     }
 
     @GetMapping("/config")

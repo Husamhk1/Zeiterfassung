@@ -150,7 +150,7 @@ In `src/main/resources/application.properties`:
 
 **Neue Spalten in bestehenden Datenbanken:** `schema.sql` legt Tabellen nur an, wenn sie fehlen
 (`CREATE TABLE IF NOT EXISTS`) – eine neue Spalte kommt so nicht in eine vorhandene Datenbank. Dafür gibt es
-`Database.migrate()`: Dort wird sie mit `addColumnIfMissing(...)` beim Start ergänzt (Beispiel: `projects.kunde_name`).
+`Database.migrate()` in `src/main/java/timesheet/db/Database.java`: Dort wird sie mit `addColumnIfMissing(...)` beim Start ergänzt (Beispiel: `projects.kunde_name`).
 Neue Spalte also immer an **beiden** Stellen eintragen: in `schema.sql` und in `migrate()`.
 
 Alles lässt sich auch beim Start überschreiben, z. B. `--zeiterfassung.db=C:\daten\zeit.db`
@@ -170,7 +170,7 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 | POST    | `/api/auth/login`            | Anmelden (`email`, `password`) → Token                     |
 | POST    | `/api/auth/logout`           | Abmelden (Token wird ungültig)                             |
 | GET     | `/api/auth/me`               | Angemeldeter Benutzer mit Rolle                            |
-| POST    | `/api/auth/password`         | Passwort ändern                                            |
+| POST    | `/api/auth/password`         | Passwort ändern – meldet alle anderen Geräte/Sitzungen ab  |
 | GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
 | PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN","adminCode":"…"}` – Code Pflicht; Mitarbeiter nur eigene Rolle; 429 nach 5 Fehlversuchen |
 | DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
@@ -233,12 +233,17 @@ Mitarbeiter und Projekte, die noch Buchungen haben, können nicht gelöscht werd
 
 ```
 src/main/java/timesheet/
-├── ZeiterfassungApplication.java   Start, Konfiguration, Demo-Daten
-├── auth/                           Konten, Passwort-Hashing (PBKDF2), Anmeldung, Rollen
-├── web/                            REST-Controller, Anmelde-Prüfung, JSON-Objekte, Fehlerbehandlung
-├── dao/                            Datenbankzugriff (JDBC)
-├── model/                          Employee, Project, TimeRecord (mit Validierung)
-└── db/                             Verbindung + Schema (src/main/resources/schema.sql)
+├── ZeiterfassungApplication.java   Start (Spring findet alle Bausteine über ihre Annotationen)
+├── DemoData.java                   Beispieldaten, nur mit zeiterfassung.demo=true
+├── web/                            @RestController, Anmelde-Prüfung, JSON-Objekte (Dtos), Fehlerbehandlung
+├── service/                        @Service: Regeln für Buchungen (Überschneidung, Transaktion)
+├── auth/                           AuthService, Rechteprüfung (Access), Passwort-Hashing (PBKDF2), Rollen
+├── dao/                            @Repository: SQL mit JdbcTemplate
+├── model/                          Employee, Project, TimeRecord, Validation
+└── db/                             DataSource, Schema + Migration (src/main/resources/schema.sql)
+
+Ablauf einer Anfrage:  Browser → AuthInterceptor (Token prüfen) → Controller (Rechte: Access)
+                       → Service (Regeln, Transaktion) → DAO (SQL) → SQLite
 
 frontend/src/
 ├── App.jsx                         Reiter und Laden der Stammdaten
@@ -261,5 +266,5 @@ frontend/src/
 - E-Mail-Bestätigung bei der Registrierung und „Passwort vergessen“
 - Schutz gegen viele falsche Anmeldeversuche (Rate-Limit)
 - HTTPS beim Betrieb im Netzwerk (z. B. hinter einem Reverse-Proxy)
-- Abwesenheiten (Urlaub, Krankheit) erfassen – Tabelle `absences` ist vorbereitet
+- Abwesenheiten (Urlaub, Krankheit) erfassen
 - Export als CSV/PDF, Überstundenkonto, Wochenansicht

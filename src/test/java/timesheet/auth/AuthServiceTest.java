@@ -9,6 +9,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.JdbcTemplate;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.UserDao;
 import timesheet.db.Database;
@@ -27,10 +28,10 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        Database db = new Database(tempDir.resolve("auth.db"));
-        db.initSchema();
-        users = new UserDao(db);
-        employees = new EmployeeDao(db);
+        JdbcTemplate jdbc = new JdbcTemplate(Database.dataSource(tempDir.resolve("auth.db")));
+        Database.initSchema(jdbc);
+        users = new UserDao(jdbc);
+        employees = new EmployeeDao(jdbc);
         auth = new AuthService(users, employees, CODE, Duration.ofHours(12));
     }
 
@@ -116,8 +117,8 @@ class AuthServiceTest {
     @Test
     void passwortAendern() {
         User u = auth.register("A", "B", "a@example.com", "passwort123", null);
-        assertThrows(IllegalArgumentException.class, () -> auth.changePassword(u, "falsch", "neuesPasswort1"));
-        auth.changePassword(u, "passwort123", "neuesPasswort1");
+        assertThrows(IllegalArgumentException.class, () -> auth.changePassword(u, "falsch", "neuesPasswort1", null));
+        auth.changePassword(u, "passwort123", "neuesPasswort1", null);
         assertThrows(UnauthorizedException.class, () -> auth.login("a@example.com", "passwort123"));
         auth.login("a@example.com", "neuesPasswort1");
     }
@@ -170,4 +171,24 @@ class AuthServiceTest {
         User u = noCode.register("A", "B", "a@example.com", "passwort123", null);
         assertThrows(IllegalArgumentException.class, () -> noCode.verifyAdminCode(u, "egal"));
     }
+
+    @Test
+    void passwortAendernMeldetAndereSitzungenAb() {
+        User u = auth.register("Erika", "Musterfrau", "erika@example.com", "passwort123", null);
+        AuthService.Session handy = auth.login("erika@example.com", "passwort123");
+        AuthService.Session laptop = auth.login("erika@example.com", "passwort123");
+        AuthService.Session fremdesGeraet = auth.login("erika@example.com", "passwort123");
+
+        // Geändert wird am Laptop: Laptop bleibt angemeldet, alle anderen Geräte sind abgemeldet
+        auth.changePassword(u, "passwort123", "neuesPasswort1", laptop.token());
+        assertTrue(auth.authenticate(laptop.token()).isPresent());
+        assertTrue(auth.authenticate(handy.token()).isEmpty());
+        assertTrue(auth.authenticate(fremdesGeraet.token()).isEmpty());
+        // Andere Konten sind nicht betroffen
+        auth.register("Max", "Muster", "max@example.com", "passwort123", null);
+        AuthService.Session max = auth.login("max@example.com", "passwort123");
+        auth.changePassword(u, "neuesPasswort1", "nochNeuer123", laptop.token());
+        assertTrue(auth.authenticate(max.token()).isPresent());
+    }
+
 }

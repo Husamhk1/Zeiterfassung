@@ -12,3 +12,5 @@ src/main/resources/static/
 databank/*.db
 # Leere package-lock.json, wenn npm versehentlich im Hauptordner ausgeführt wird
 /package-lock.json
+# DB-Browser-Projektdateien (enthalten lokale Pfade)
+databank/*.sqbpro

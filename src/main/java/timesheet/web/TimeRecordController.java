@@ -14,11 +14,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import timesheet.auth.Access;
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.User;
 import timesheet.dao.ProjectDao;
 import timesheet.dao.TimeRecordDao;
 import timesheet.model.TimeRecord;
+import timesheet.service.TimeRecordService;
 import timesheet.web.Dtos.TimeRecordDto;
 
 /**
@@ -30,10 +32,12 @@ import timesheet.web.Dtos.TimeRecordDto;
 public class TimeRecordController {
 
     private final TimeRecordDao records;
+    private final TimeRecordService service;
     private final ProjectDao projects;
 
-    public TimeRecordController(TimeRecordDao records, ProjectDao projects) {
+    public TimeRecordController(TimeRecordDao records, TimeRecordService service, ProjectDao projects) {
         this.records = records;
+        this.service = service;
         this.projects = projects;
     }
 
@@ -50,8 +54,8 @@ public class TimeRecordController {
                                     @RequestParam(required = false) String from,
                                     @RequestParam(required = false) String to) {
         if (!me.isAdmin()) {
-            if (employeeId != null && employeeId != me.employeeId()) {
-                throw new ForbiddenException("Kein Zugriff auf Buchungen anderer Mitarbeiter");
+            if (employeeId != null) {
+                Access.requireSelfOrAdmin(me, employeeId, "Kein Zugriff auf Buchungen anderer Mitarbeiter");
             }
             employeeId = me.employeeId();
         }
@@ -72,7 +76,7 @@ public class TimeRecordController {
         TimeRecord t = dto.toModel();
         requireOwnEmployee(me, t.getEmployeeId());
         requireProjectOpen(me, t.getProjectId());
-        return TimeRecordDto.from(records.create(t));
+        return TimeRecordDto.from(service.create(t));
     }
 
     @PutMapping("/{id}")
@@ -86,7 +90,7 @@ public class TimeRecordController {
         if (t.getProjectId() != old.getProjectId()) {
             requireProjectOpen(me, t.getProjectId());
         }
-        if (!records.update(id, t)) {
+        if (!service.update(id, t)) {
             throw notFound(id);
         }
         return TimeRecordDto.from(t);
@@ -96,7 +100,7 @@ public class TimeRecordController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
         loadOwn(me, id); // Mitarbeiter: nur eigene Buchungen; fremde ergeben 404
-        if (!records.delete(id)) {
+        if (!service.delete(id)) {
             throw notFound(id);
         }
     }
@@ -104,7 +108,7 @@ public class TimeRecordController {
     /** Lädt eine Buchung und prüft, ob der Benutzer sie sehen darf. */
     private TimeRecord loadOwn(User me, int id) {
         TimeRecord t = records.findById(id).orElseThrow(() -> notFound(id));
-        if (!me.isAdmin() && t.getEmployeeId() != me.employeeId()) {
+        if (!Access.isSelfOrAdmin(me, t.getEmployeeId())) {
             // Bewusst 404 statt 403: Mitarbeiter sollen nicht erfahren, welche IDs es gibt
             throw notFound(id);
         }
@@ -112,9 +116,7 @@ public class TimeRecordController {
     }
 
     private static void requireOwnEmployee(User me, int employeeId) {
-        if (!me.isAdmin() && employeeId != me.employeeId()) {
-            throw new ForbiddenException("Du kannst nur für dich selbst Zeit buchen");
-        }
+        Access.requireSelfOrAdmin(me, employeeId, "Du kannst nur für dich selbst Zeit buchen");
     }
 
     /** Mitarbeiter dürfen nur auf offene oder ihnen zugeordnete Projekte buchen (Admins auf alle). */

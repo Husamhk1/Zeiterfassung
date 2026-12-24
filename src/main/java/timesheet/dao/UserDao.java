@@ -1,29 +1,29 @@
 package timesheet.dao;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
 import timesheet.auth.Role;
 import timesheet.auth.User;
-import timesheet.db.DataAccessException;
-import timesheet.db.Database;
 
 /** Datenbankzugriff für Benutzerkonten und Anmelde-Tokens. */
+@Repository
 public class UserDao {
 
     private static final DateTimeFormatter DB_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
-    private final Database db;
+    private static final RowMapper<User> MAPPER = (rs, row) -> new User(rs.getInt("user_id"), rs.getString("email"),
+            Role.valueOf(rs.getString("role")), rs.getInt("employee_id"));
 
-    public UserDao(Database db) {
-        this.db = db;
+    private final JdbcTemplate jdbc;
+
+    public UserDao(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     /** Benutzer zusammen mit dem Passwort-Hash (nur für die Anmeldung). */
@@ -31,157 +31,76 @@ public class UserDao {
     }
 
     public User create(String email, String passwordHash, Role role, int employeeId) {
-        String sql = "INSERT INTO users (email, password_hash, role, employee_id, created_at) VALUES (?, ?, ?, ?, ?)";
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, email);
-            ps.setString(2, passwordHash);
-            ps.setString(3, role.name());
-            ps.setInt(4, employeeId);
-            ps.setString(5, LocalDateTime.now().format(DB_FORMAT));
-            ps.executeUpdate();
-            return new User(DaoUtil.generatedId(ps), email, role, employeeId);
-        } catch (SQLException ex) {
-            throw new DataAccessException("Für diese E-Mail-Adresse gibt es bereits ein Konto", ex);
+        try {
+            int id = Inserts.insert(jdbc,
+                    "INSERT INTO users (email, password_hash, role, employee_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                    email, passwordHash, role.name(), employeeId, LocalDateTime.now().format(DB_FORMAT));
+            return new User(id, email, role, employeeId);
+        } catch (DataAccessException ex) {
+            throw new ConflictException("Für diese E-Mail-Adresse gibt es bereits ein Konto", ex);
         }
     }
 
     public Optional<UserWithHash> findByEmail(String email) {
-        String sql = "SELECT * FROM users WHERE email = ?";
-        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, email);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(new UserWithHash(map(rs), rs.getString("password_hash"))) : Optional.empty();
-            }
-        } catch (SQLException ex) {
-            throw new DataAccessException("Benutzer konnte nicht gelesen werden", ex);
-        }
+        return jdbc.query("SELECT * FROM users WHERE email = ?",
+                (rs, row) -> new UserWithHash(MAPPER.mapRow(rs, row), rs.getString("password_hash")), email)
+                .stream().findFirst();
     }
 
     public Optional<User> findById(int id) {
-        return queryOne("SELECT * FROM users WHERE user_id = ?", id);
+        return jdbc.query("SELECT * FROM users WHERE user_id = ?", MAPPER, id).stream().findFirst();
     }
 
     public Optional<User> findByEmployeeId(int employeeId) {
-        return queryOne("SELECT * FROM users WHERE employee_id = ?", employeeId);
+        return jdbc.query("SELECT * FROM users WHERE employee_id = ?", MAPPER, employeeId).stream().findFirst();
     }
 
     public List<User> findAll() {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT * FROM users ORDER BY email");
-             ResultSet rs = ps.executeQuery()) {
-            List<User> result = new ArrayList<>();
-            while (rs.next()) {
-                result.add(map(rs));
-            }
-            return result;
-        } catch (SQLException ex) {
-            throw new DataAccessException("Benutzer konnten nicht gelesen werden", ex);
-        }
+        return jdbc.query("SELECT * FROM users ORDER BY email", MAPPER);
     }
 
     public int countAdmins() {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM users WHERE role = 'ADMIN'");
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? rs.getInt(1) : 0;
-        } catch (SQLException ex) {
-            throw new DataAccessException("Admins konnten nicht gezählt werden", ex);
-        }
+        return jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE role = 'ADMIN'", Integer.class);
     }
 
     public boolean updateRole(int userId, Role role) {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("UPDATE users SET role = ? WHERE user_id = ?")) {
-            ps.setString(1, role.name());
-            ps.setInt(2, userId);
-            return ps.executeUpdate() == 1;
-        } catch (SQLException ex) {
-            throw new DataAccessException("Rolle konnte nicht geändert werden", ex);
-        }
+        return jdbc.update("UPDATE users SET role = ? WHERE user_id = ?", role.name(), userId) == 1;
     }
 
     public boolean updatePassword(int userId, String passwordHash) {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("UPDATE users SET password_hash = ? WHERE user_id = ?")) {
-            ps.setString(1, passwordHash);
-            ps.setInt(2, userId);
-            return ps.executeUpdate() == 1;
-        } catch (SQLException ex) {
-            throw new DataAccessException("Passwort konnte nicht geändert werden", ex);
-        }
+        return jdbc.update("UPDATE users SET password_hash = ? WHERE user_id = ?", passwordHash, userId) == 1;
     }
 
     /** Löscht ein Konto (der Mitarbeiter-Eintrag und seine Buchungen bleiben erhalten). */
     public boolean delete(int userId) {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("DELETE FROM users WHERE user_id = ?")) {
-            ps.setInt(1, userId);
-            return ps.executeUpdate() == 1;
-        } catch (SQLException ex) {
-            throw new DataAccessException("Konto konnte nicht gelöscht werden", ex);
-        }
+        return jdbc.update("DELETE FROM users WHERE user_id = ?", userId) == 1;
     }
 
     // ---------- Tokens ----------
 
     public void saveToken(String tokenHash, int userId, LocalDateTime expiresAt) {
-        try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement(
-                     "INSERT INTO auth_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)")) {
-            ps.setString(1, tokenHash);
-            ps.setInt(2, userId);
-            ps.setString(3, expiresAt.format(DB_FORMAT));
-            ps.executeUpdate();
-        } catch (SQLException ex) {
-            throw new DataAccessException("Anmeldung konnte nicht gespeichert werden", ex);
-        }
+        jdbc.update("INSERT INTO auth_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+                tokenHash, userId, expiresAt.format(DB_FORMAT));
     }
 
     /** Benutzer zu einem gültigen (nicht abgelaufenen) Token. */
     public Optional<User> findByToken(String tokenHash, LocalDateTime now) {
-        return queryOne("SELECT u.* FROM auth_tokens t JOIN users u ON u.user_id = t.user_id "
-                + "WHERE t.token_hash = ? AND t.expires_at > ?", tokenHash, now.format(DB_FORMAT));
+        return jdbc.query("SELECT u.* FROM auth_tokens t JOIN users u ON u.user_id = t.user_id "
+                + "WHERE t.token_hash = ? AND t.expires_at > ?", MAPPER, tokenHash, now.format(DB_FORMAT))
+                .stream().findFirst();
     }
 
     public void deleteToken(String tokenHash) {
-        execute("DELETE FROM auth_tokens WHERE token_hash = ?", tokenHash);
+        jdbc.update("DELETE FROM auth_tokens WHERE token_hash = ?", tokenHash);
     }
 
-    public void deleteTokensOfUser(int userId) {
-        execute("DELETE FROM auth_tokens WHERE user_id = ?", userId);
+    /** Meldet alle anderen Sitzungen eines Kontos ab, die mit {@code keepTokenHash} bleibt bestehen. */
+    public void deleteOtherTokens(int userId, String keepTokenHash) {
+        jdbc.update("DELETE FROM auth_tokens WHERE user_id = ? AND token_hash <> ?", userId,
+                keepTokenHash == null ? "" : keepTokenHash);
     }
 
     public void deleteExpiredTokens(LocalDateTime now) {
-        execute("DELETE FROM auth_tokens WHERE expires_at <= ?", now.format(DB_FORMAT));
-    }
-
-    // ---------- Hilfsmethoden ----------
-
-    private Optional<User> queryOne(String sql, Object... params) {
-        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int i = 0; i < params.length; i++) {
-                ps.setObject(i + 1, params[i]);
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
-            }
-        } catch (SQLException ex) {
-            throw new DataAccessException("Benutzer konnte nicht gelesen werden", ex);
-        }
-    }
-
-    private void execute(String sql, Object param) {
-        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setObject(1, param);
-            ps.executeUpdate();
-        } catch (SQLException ex) {
-            throw new DataAccessException("Datenbankfehler bei der Anmeldung", ex);
-        }
-    }
-
-    private static User map(ResultSet rs) throws SQLException {
-        return new User(rs.getInt("user_id"), rs.getString("email"), Role.valueOf(rs.getString("role")),
-                rs.getInt("employee_id"));
+        jdbc.update("DELETE FROM auth_tokens WHERE expires_at <= ?", now.format(DB_FORMAT));
     }
 }
