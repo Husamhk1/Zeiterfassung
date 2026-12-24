@@ -545,3 +545,4 @@ td.muted { min-width: 140px; }
 .parallel-info svg { flex: none; margin-top: 2px; }
 .badge.badge-parallel { background: #e3eefc; color: #1d4f91; }
 .day-kunde { color: var(--muted); }
+.chart-filter { color: var(--ink); font-weight: 600; }
