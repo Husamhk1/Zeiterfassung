@@ -11,6 +11,7 @@ import { Pencil, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 export default function RecordsView({ employees, projects, isAdmin }) {
   const [employeeId, setEmployeeId] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [kunde, setKunde] = useState('');
   const [month, setMonth] = useState(currentMonth());
   const [records, setRecords] = useState([]);
   const [error, setError] = useState(null);
@@ -46,8 +47,8 @@ export default function RecordsView({ employees, projects, isAdmin }) {
       // Gleicher Monat im Vorjahr, mit denselben Filtern – für die Vergleichsgrafik
       const prevMonth = month ? `${Number(month.slice(0, 4)) - 1}${month.slice(4)}` : null;
       const [now, prev] = await Promise.all([
-        recordsApi.list({ employeeId, projectId, ...range }),
-        prevMonth ? recordsApi.list({ employeeId, projectId, ...monthRange(prevMonth) }) : Promise.resolve([]),
+        recordsApi.list({ employeeId, projectId, kunde, ...range }),
+        prevMonth ? recordsApi.list({ employeeId, projectId, kunde, ...monthRange(prevMonth) }) : Promise.resolve([]),
       ]);
       setRecords(now);
       setPrevRecords(prev);
@@ -58,7 +59,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
     } finally {
       setLoading(false);
     }
-  }, [employeeId, projectId, month]);
+  }, [employeeId, projectId, kunde, month]);
 
   useEffect(() => {
     load();
@@ -72,6 +73,19 @@ export default function RecordsView({ employees, projects, isAdmin }) {
     const p = projects.find((x) => x.id === id);
     return p ? `${p.projectNumber} – ${p.projectName}` : `#${id}`;
   };
+  const kundeOf = (id) => projects.find((x) => x.id === id)?.kundeName || '';
+  // Alle Kunden aus den Projekten, alphabetisch, ohne doppelte
+  const kunden = useMemo(
+    () => [...new Set(projects.map((p) => p.kundeName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')),
+    [projects],
+  );
+  // Projektauswahl: bei gewähltem Kunden nur dessen Projekte
+  const projectOptions = kunde ? projects.filter((p) => p.kundeName === kunde) : projects;
+  function changeKunde(value) {
+    setKunde(value);
+    const p = projects.find((x) => String(x.id) === String(projectId));
+    if (value && p && p.kundeName !== value) setProjectId('');
+  }
 
   const total = records.reduce((sum, r) => sum + r.workMinutes, 0);
 
@@ -84,10 +98,13 @@ export default function RecordsView({ employees, projects, isAdmin }) {
   async function runExport(kind) {
     setError(null);
     setExporting(kind);
-    const names = { employee: employeeName, project: projectName };
+    // Im Export steht der Kunde in Klammern hinter dem Projekt
+    const projectWithKunde = (id) => (kundeOf(id) ? `${projectName(id)} (${kundeOf(id)})` : projectName(id));
+    const names = { employee: employeeName, project: projectWithKunde };
     const filter = {
       employee: employeeId ? employeeName(Number(employeeId)) : !isAdmin && employees[0] ? employeeName(employees[0].id) : '',
       project: projectId ? projectName(Number(projectId)) : '',
+      kunde,
       month,
     };
     try {
@@ -129,10 +146,21 @@ export default function RecordsView({ employees, projects, isAdmin }) {
             </label>
           )}
           <label>
+            Kunde
+            <select value={kunde} onChange={(e) => changeKunde(e.target.value)}>
+              <option value="">Alle</option>
+              {kunden.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Projekt
             <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               <option value="">Alle</option>
-              {projects.map((p) => (
+              {projectOptions.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.projectNumber}
                 </option>
@@ -206,7 +234,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
           current={records}
           previous={prevRecords}
           loading={loading}
-          filters={{ employeeId, projectId, reloadKey }}
+          filters={{ employeeId, projectId, kunde, reloadKey }}
           unit={unit}
           onUnitChange={setUnit}
           employees={employees}
@@ -224,6 +252,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
                 <th>Datum</th>
                 {isAdmin && <th>Mitarbeiter</th>}
                 <th>Projekt</th>
+                <th>Kunde</th>
                 <th>Zeit</th>
                 <th className="num">Pause</th>
                 <th className="num">Arbeitszeit</th>
@@ -237,6 +266,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
                   <td className="nowrap cell-date" data-label="Datum">{formatDate(r.date)}</td>
                   {isAdmin && <td className="nowrap" data-label="Mitarbeiter">{employeeName(r.employeeId)}</td>}
                   <td className="project-cell" data-label="Projekt">{projectName(r.projectId)}</td>
+                  <td className="cell-kunde" data-label="Kunde">{kundeOf(r.projectId) || <span className="muted">–</span>}</td>
                   <td className="nowrap" data-label="Zeit">
                     {r.startTime} – {r.endTime}
                     {r.endsNextDay && <span className="badge" title="Endet am Folgetag">+1</span>}

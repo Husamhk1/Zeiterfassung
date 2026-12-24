@@ -92,6 +92,13 @@ class ApiTest {
         return JsonPath.read(body, "$.id");
     }
 
+    private void bookOn(Account who, int project, String date, String start, String end) throws Exception {
+        mvc.perform(as(who, post("/api/time-records")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"employeeId\":" + who.employeeId() + ",\"projectId\":" + project + ",\"date\":\"" + date
+                                + "\",\"startTime\":\"" + start + "\",\"endTime\":\"" + end + "\",\"breakMinutes\":0}"))
+                .andExpect(status().isCreated());
+    }
+
     // ---------- Anmeldung ----------
 
     @Test
@@ -426,6 +433,22 @@ class ApiTest {
         mvc.perform(as(admin, get("/api/projects/" + projectId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.kundeName").value("Hoffmann AG"));
+    }
+
+
+    @Test
+    void buchungenNachKundeFilternUndMitarbeiterSiehtNurEigene() throws Exception {
+        String body = mvc.perform(as(admin, post("/api/projects")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"projectNumber\":\"" + unique("S") + "\",\"projectName\":\"Shop\",\"kundeName\":\"Schulz GmbH\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int schulz = JsonPath.read(body, "$.id");
+        bookOn(anna, projectId, "2026-12-07", "08:00", "12:00");
+        bookOn(anna, schulz, "2026-12-07", "13:00", "16:00");
+        bookOn(ben, schulz, "2026-12-07", "09:00", "11:00");
+        mvc.perform(as(admin, get("/api/time-records").param("kunde", "Schulz GmbH").param("from", "2026-12-07").param("to", "2026-12-07")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(as(anna, get("/api/time-records").param("kunde", "Schulz GmbH").param("from", "2026-12-07").param("to", "2026-12-07")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
     }
 
 }

@@ -159,11 +159,11 @@ export default function HoursComparisonChart({
   // Eigene Daten laden: für die Jahresansicht und für den Mitarbeitervergleich (dann ohne Mitarbeiterfilter)
   const needFetch = isYear || compare;
   const fetchEmployee = compare ? '' : filters.employeeId;
-  const fetchKey = `${mode}|${compare}|${month}|${fetchEmployee}|${filters.projectId}|${filters.reloadKey ?? ''}`;
+  const fetchKey = `${mode}|${compare}|${month}|${fetchEmployee}|${filters.projectId}|${filters.kunde ?? ''}|${filters.reloadKey ?? ''}`;
   useEffect(() => {
     if (!needFetch || fetched.key === fetchKey) return undefined;
     let cancelled = false;
-    const base = { employeeId: fetchEmployee, projectId: filters.projectId };
+    const base = { employeeId: fetchEmployee, projectId: filters.projectId, kunde: filters.kunde };
     const rangeNow = isYear ? { from: `${y}-01-01`, to: `${y}-12-31` } : monthRange(month);
     const rangePrev = isYear ? { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` } : monthRange(`${y - 1}-${pad2(m)}`);
     setFetching(true);
@@ -174,7 +174,7 @@ export default function HoursComparisonChart({
     return () => {
       cancelled = true;
     };
-  }, [needFetch, fetchKey, fetched.key, fetchEmployee, filters.projectId, isYear, month, y, m]);
+  }, [needFetch, fetchKey, fetched.key, fetchEmployee, filters.projectId, filters.kunde, isYear, month, y, m]);
 
   const src = useMemo(() => {
     if (!needFetch) return { now: current, prev: previous, ready: true };

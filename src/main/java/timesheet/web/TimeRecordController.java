@@ -38,13 +38,15 @@ public class TimeRecordController {
     }
 
     /**
-     * Alle Filter optional, z. B. {@code /api/time-records?employeeId=1&from=2026-12-01&to=2026-12-31}.
+     * Alle Filter optional, z. B. {@code /api/time-records?employeeId=1&from=2026-12-01&to=2026-12-31}
+     * oder {@code ?kunde=Hoffmann AG} (nur Buchungen auf Projekte dieses Kunden).
      * Für Mitarbeiter wird {@code employeeId} immer auf die eigene ID gesetzt.
      */
     @GetMapping
     public List<TimeRecordDto> list(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me,
                                     @RequestParam(required = false) Integer employeeId,
                                     @RequestParam(required = false) Integer projectId,
+                                    @RequestParam(required = false) String kunde,
                                     @RequestParam(required = false) String from,
                                     @RequestParam(required = false) String to) {
         if (!me.isAdmin()) {
@@ -55,7 +57,7 @@ public class TimeRecordController {
         }
         LocalDate fromDate = from == null || from.isBlank() ? null : Dtos.parseDate(from);
         LocalDate toDate = to == null || to.isBlank() ? null : Dtos.parseDate(to);
-        return records.find(employeeId, projectId, fromDate, toDate).stream().map(TimeRecordDto::from).toList();
+        return records.find(employeeId, projectId, kunde, fromDate, toDate).stream().map(TimeRecordDto::from).toList();
     }
 
     @GetMapping("/{id}")
