@@ -11,6 +11,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.UserDao;
 import timesheet.model.Employee;
@@ -25,7 +30,10 @@ import timesheet.model.Employee;
  *   <li>Nach der Anmeldung bekommt der Browser ein zufälliges Token, das bei jeder Anfrage mitgeschickt wird.</li>
  * </ul>
  */
+@Service
 public class AuthService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthService.class);
 
     public static final int MIN_PASSWORD_LENGTH = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -44,6 +52,22 @@ public class AuthService {
     private final EmployeeDao employees;
     private final String adminCode;
     private final Duration tokenLifetime;
+
+    /**
+     * Für Spring: Admin-Code aus {@code zeiterfassung.admin-code} (bzw. Umgebungsvariable
+     * {@code ZEITERFASSUNG_ADMIN_CODE}), Gültigkeit der Anmeldung aus {@code zeiterfassung.login-hours}.
+     */
+    @Autowired
+    public AuthService(UserDao users, EmployeeDao employees,
+                       @Value("${zeiterfassung.admin-code:}") String adminCode,
+                       @Value("${zeiterfassung.login-hours:12}") long loginHours) {
+        this(users, employees, adminCode, Duration.ofHours(loginHours));
+        if (this.adminCode.isEmpty()) {
+            LOGGER.warn("Kein Admin-Code gesetzt (zeiterfassung.admin-code) – Admin-Registrierung ist abgeschaltet.");
+        } else if (this.adminCode.length() < 8) {
+            LOGGER.warn("Der Admin-Code ist kürzer als 8 Zeichen – bitte einen längeren, schwer zu erratenden Code wählen.");
+        }
+    }
 
     /**
      * @param adminCode geheimer Code für Admin-Konten; leer = Admin-Registrierung ist abgeschaltet
@@ -155,7 +179,13 @@ public class AuthService {
         return users.findByToken(sha256(token), LocalDateTime.now());
     }
 
-    public void changePassword(User user, String oldPassword, String newPassword) {
+    /**
+     * Ändert das Passwort und meldet alle <em>anderen</em> Sitzungen dieses Kontos ab, z. B. ein
+     * vergessenes Gerät oder jemanden, der das alte Passwort kannte. Die aktuelle Sitzung bleibt angemeldet.
+     *
+     * @param currentToken Token der Sitzung, aus der geändert wird (bleibt gültig)
+     */
+    public void changePassword(User user, String oldPassword, String newPassword, String currentToken) {
         UserDao.UserWithHash current = users.findByEmail(user.email())
                 .orElseThrow(() -> new UnauthorizedException("Konto existiert nicht mehr"));
         if (!PasswordHasher.matches(oldPassword, current.passwordHash())) {
@@ -163,6 +193,7 @@ public class AuthService {
         }
         validatePassword(newPassword);
         users.updatePassword(user.id(), PasswordHasher.hash(newPassword));
+        users.deleteOtherTokens(user.id(), currentToken == null ? null : sha256(currentToken));
     }
 
     static void validatePassword(String password) {

@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import timesheet.auth.ForbiddenException;
+import timesheet.auth.Access;
 import timesheet.auth.User;
 import timesheet.dao.EmployeeDao;
 import timesheet.dao.ProjectDao;
@@ -75,7 +75,7 @@ public class ProjectController {
     @PutMapping("/{id}")
     public ProjectDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id,
                              @RequestBody ProjectDto dto) {
-        ForbiddenException.requireAdmin(me);
+        Access.requireAdmin(me);
         Project p = dto.toModel();
         if (!projects.update(id, p)) {
             throw notFound(id);
@@ -91,7 +91,7 @@ public class ProjectController {
     @PutMapping("/{id}/members")
     public ProjectDto setMembers(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id,
                                  @RequestBody MembersRequest req) {
-        ForbiddenException.requireAdmin(me);
+        Access.requireAdmin(me);
         Project p = projects.findById(id).orElseThrow(() -> notFound(id));
         List<Integer> ids = req == null || req.employeeIds() == null ? List.of() : req.employeeIds();
         for (Integer employeeId : ids) {
@@ -106,7 +106,7 @@ public class ProjectController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        ForbiddenException.requireAdmin(me);
+        Access.requireAdmin(me);
         if (!projects.delete(id)) {
             throw notFound(id);
         }

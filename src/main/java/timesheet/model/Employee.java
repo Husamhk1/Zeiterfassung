@@ -17,20 +17,13 @@ public class Employee {
 
     public Employee(Integer id, String firstName, String lastName, String email, String position) {
         this.id = id;
-        this.firstName = requireText(firstName, "Vorname");
-        this.lastName = requireText(lastName, "Nachname");
-        this.email = requireText(email, "E-Mail");
-        if (!email.contains("@")) {
+        this.firstName = Validation.requireText(firstName, "Vorname");
+        this.lastName = Validation.requireText(lastName, "Nachname");
+        this.email = Validation.requireText(email, "E-Mail");
+        if (!this.email.contains("@")) {
             throw new IllegalArgumentException("Ungültige E-Mail-Adresse: " + email);
         }
-        this.position = position;
-    }
-
-    static String requireText(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " darf nicht leer sein");
-        }
-        return value.trim();
+        this.position = Validation.blankToNull(position);
     }
 
     public Integer getId() { return id; }

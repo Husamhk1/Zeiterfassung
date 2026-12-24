@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import timesheet.auth.Access;
 import timesheet.auth.AuthService;
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.Role;
@@ -46,7 +47,7 @@ public class UserController {
 
     @GetMapping
     public List<UserDto> list(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me) {
-        ForbiddenException.requireAdmin(me);
+        Access.requireAdmin(me);
         return users.findAll().stream().map(UserDto::from).toList();
     }
 
@@ -74,7 +75,7 @@ public class UserController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        ForbiddenException.requireAdmin(me);
+        Access.requireAdmin(me);
         if (me.id() == id) {
             throw new IllegalArgumentException("Das eigene Konto kann nicht gelöscht werden");
         }
