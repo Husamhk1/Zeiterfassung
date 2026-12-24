@@ -79,6 +79,39 @@ class DaoTest {
     }
 
     @Test
+    void ueberschneidungNurBeiAnderemKundenErlaubt() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project kundeA1 = projects.create(new Project("A1", "Migration", "Kunde A", null));
+        Project kundeA2 = projects.create(new Project("A2", "Support", "Kunde A", null));
+        Project kundeB = projects.create(new Project("B1", "Website", "Kunde B", null));
+        LocalDate day = LocalDate.of(2026, 12, 18);
+        records.create(TimeRecord.of(e.getId(), kundeA1.getId(), day, "8:00", "12:00", 0, null));
+
+        // anderer Kunde: parallel erlaubt, beide Zeiten zählen voll
+        records.create(TimeRecord.of(e.getId(), kundeB.getId(), day, "10:00", "14:00", 0, null));
+        assertEquals(Duration.ofHours(8), records.totalWorkTime(e.getId(), day, day));
+
+        // gleicher Kunde (anderes Projekt): weiterhin gesperrt
+        timesheet.model.OverlapException ex = assertThrows(timesheet.model.OverlapException.class,
+                () -> records.create(TimeRecord.of(e.getId(), kundeA2.getId(), day, "11:00", "13:00", 0, null)));
+        assertTrue(ex.getMessage().contains("gleicher Kunde Kunde A"));
+        // und auch mit der Buchung von Kunde B darf sich eine zweite B-Buchung nicht überschneiden
+        assertThrows(timesheet.model.OverlapException.class,
+                () -> records.create(TimeRecord.of(e.getId(), kundeB.getId(), day, "13:00", "15:00", 0, null)));
+    }
+
+    @Test
+    void ueberschneidungMitProjektOhneKundeBleibtGesperrt() {
+        Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
+        Project ohneKunde = projects.create(new Project("ALT", "Altprojekt", null, null));
+        Project kundeB = projects.create(new Project("B1", "Website", "Kunde B", null));
+        LocalDate day = LocalDate.of(2026, 12, 18);
+        records.create(TimeRecord.of(e.getId(), ohneKunde.getId(), day, "8:00", "12:00", 0, null));
+        assertThrows(timesheet.model.OverlapException.class,
+                () -> records.create(TimeRecord.of(e.getId(), kundeB.getId(), day, "10:00", "14:00", 0, null)));
+    }
+
+    @Test
     void buchungenNachKundeFiltern() {
         Employee e = employees.create(new Employee("Max", "Mustermann", "max@example.com", null));
         Project a1 = projects.create(new Project("A1", "Shop", "Hoffmann AG", null));

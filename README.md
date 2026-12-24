@@ -15,6 +15,10 @@ Funktionen:
   **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken; jede Buchung lässt sich dort direkt
   **bearbeiten oder löschen**. „Anschließend buchen“ setzt den Beginn auf das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
   aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
+- **Parallel für verschiedene Kunden:** Für einen **anderen Kunden** darf sich eine Buchung zeitlich überschneiden
+  (z. B. 8–12 Uhr Kunde A, 10–14 Uhr Kunde B); beide Zeiten zählen für ihren Kunden voll, die Tagesübersicht
+  markiert sie als „parallel“. Für **denselben Kunden** – oder wenn ein Projekt noch keinen Kunden hat – bleibt
+  eine Überschneidung gesperrt
 - Buchungen ansehen, nach Mitarbeiter, **Kunde**, Projekt und Monat filtern, mit Summen; Spalte „Kunde“ in der
   Liste. Bei gewähltem Kunden zeigt die Projektauswahl nur dessen Projekte; Grafik und Export folgen dem Filter
 - **Grafik „Geleistete Stunden im Vergleich zum Vorjahr“:** kumulierter Verlauf gegenüber dem Vorjahr

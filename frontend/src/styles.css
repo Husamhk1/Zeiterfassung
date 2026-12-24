@@ -533,3 +533,12 @@ td.muted { min-width: 140px; }
 .chart-stats.many .chart-stat-sub { font-size: 11px; }
 .tt-row.focused { font-weight: 700; }
 @media (max-width: 860px) { .chart-stats.many { grid-template-columns: 1fr 1fr; } }
+
+/* Parallel für einen anderen Kunden: erlaubt, nur ein Hinweis */
+.parallel-info {
+  display: flex; gap: 8px; align-items: flex-start; margin-top: 4px; padding: 9px 12px; border-radius: var(--radius-sm);
+  background: #eef4fd; border: 1px solid #c9dcf6; color: #1d4f91; font-size: 13px;
+}
+.parallel-info svg { flex: none; margin-top: 2px; }
+.badge.badge-parallel { background: #e3eefc; color: #1d4f91; }
+.day-kunde { color: var(--muted); }
