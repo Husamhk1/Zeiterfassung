@@ -2,90 +2,124 @@ package timesheet.db;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
-import javax.sql.DataSource;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * SQLite-Datenbank: Verbindung ({@link DataSource}) und Schema.
- * Wird von {@link DatabaseConfig} für die App benutzt und von den Tests direkt.
+ * Verwaltet die Verbindung zur SQLite-Datenbank.
+ *
+ * <p>Der Pfad ist nicht mehr fest im Code. Reihenfolge:
+ * <ol>
+ *   <li>System-Property {@code zeiterfassung.db} (z. B. {@code -Dzeiterfassung.db=C:\daten\zeit.db})</li>
+ *   <li>Umgebungsvariable {@code ZEITERFASSUNG_DB}</li>
+ *   <li>Standard: {@code databank/zeiterfassung.db} relativ zum Arbeitsverzeichnis</li>
+ * </ol>
  */
-public final class Database {
+public class Database {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Database.class);
     public static final String DEFAULT_PATH = "databank/zeiterfassung.db";
 
-    private Database() {
-    }
+    private final String url;
 
-    /**
-     * Verbindung zur SQLite-Datei. Legt den Ordner an, falls er fehlt.
-     * {@code foreign_keys}: SQLite prüft Fremdschlüssel nur, wenn das pro Verbindung eingeschaltet ist.
-     * {@code busy_timeout}: Ist die Datei gerade gesperrt, bis zu 5 s warten statt sofort Fehler.
-     */
-    public static DataSource dataSource(Path file) {
+    public Database(Path file) {
         Path absolute = file.toAbsolutePath();
         try {
             if (absolute.getParent() != null) {
                 Files.createDirectories(absolute.getParent());
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Ordner für die Datenbank konnte nicht angelegt werden: " + absolute, e);
+            throw new DataAccessException("Ordner für die Datenbank konnte nicht angelegt werden: " + absolute, e);
         }
-        Properties props = new Properties();
-        props.setProperty("foreign_keys", "true");
-        props.setProperty("busy_timeout", "5000");
-        DriverManagerDataSource ds = new DriverManagerDataSource("jdbc:sqlite:" + absolute);
-        ds.setConnectionProperties(props);
-        LOGGER.info("Datenbank: {}", absolute);
-        return ds;
+        this.url = "jdbc:sqlite:" + absolute;
     }
 
-    /** Legt fehlende Tabellen aus {@code schema.sql} an und bringt ältere Datenbanken auf den neuen Stand. */
-    public static void initSchema(JdbcTemplate jdbc) {
-        for (String sql : readSchema().split(";")) {
-            String cleaned = stripComments(sql);
-            if (!cleaned.isBlank()) {
-                jdbc.execute(cleaned);
-            }
+    /** Erstellt die Datenbank anhand der Konfiguration (Property, Umgebungsvariable oder Standardpfad). */
+    public static Database fromConfiguration() {
+        String path = System.getProperty("zeiterfassung.db");
+        if (path == null || path.isBlank()) {
+            path = System.getenv("ZEITERFASSUNG_DB");
         }
-        migrate(jdbc);
+        if (path == null || path.isBlank()) {
+            path = DEFAULT_PATH;
+        }
+        return new Database(Paths.get(path));
     }
 
     /**
-     * Änderungen an bestehenden Datenbanken. {@code CREATE TABLE IF NOT EXISTS} ändert vorhandene Tabellen
-     * nicht – neue Spalten deshalb hier zusätzlich eintragen (und in schema.sql).
+     * Öffnet eine neue Verbindung. Der Aufrufer muss sie schließen (try-with-resources).
+     * Fremdschlüssel werden bei jeder Verbindung aktiviert, da SQLite sie sonst ignoriert.
      */
-    private static void migrate(JdbcTemplate jdbc) {
-        addColumnIfMissing(jdbc, "projects", "kunde_name", "TEXT");
-        // Tabelle für Abwesenheiten wurde nie benutzt und ist entfallen
-        jdbc.execute("DROP TABLE IF EXISTS absences");
+    public Connection getConnection() throws SQLException {
+        Connection conn = DriverManager.getConnection(url);
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("PRAGMA foreign_keys = ON");
+        }
+        return conn;
     }
 
-    private static void addColumnIfMissing(JdbcTemplate jdbc, String table, String column, String type) {
-        boolean exists = !jdbc.query("SELECT name FROM pragma_table_info(?) WHERE name = ?",
-                (rs, row) -> rs.getString(1), table, column).isEmpty();
-        if (!exists) {
-            jdbc.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+    /** Legt alle Tabellen an, falls sie noch nicht existieren. */
+    public void initSchema() {
+        String script = readSchema();
+        try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
+            for (String sql : script.split(";")) {
+                String cleaned = stripComments(sql);
+                if (!cleaned.isBlank()) {
+                    stmt.execute(cleaned);
+                }
+            }
+            migrate(conn);
+            LOGGER.info("Datenbank bereit: {}", url);
+        } catch (SQLException e) {
+            throw new DataAccessException("Schema konnte nicht angelegt werden", e);
+        }
+    }
+
+    /**
+     * Ergänzt Spalten, die nach dem ersten Anlegen einer Datenbank dazugekommen sind.
+     * CREATE TABLE IF NOT EXISTS ändert bestehende Tabellen nicht, deshalb hier mit ALTER TABLE.
+     */
+    private static void migrate(Connection conn) throws SQLException {
+        addColumnIfMissing(conn, "projects", "kunde_name", "TEXT");
+    }
+
+    private static void addColumnIfMissing(Connection conn, String table, String column, String type)
+            throws SQLException {
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
             LOGGER.info("Spalte {}.{} ergänzt", table, column);
         }
+    }
+
+    public String getUrl() {
+        return url;
     }
 
     private static String readSchema() {
         try (InputStream in = Database.class.getResourceAsStream("/schema.sql")) {
             if (in == null) {
-                throw new IllegalStateException("schema.sql nicht gefunden");
+                throw new DataAccessException("schema.sql nicht gefunden");
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("schema.sql konnte nicht gelesen werden", e);
+            throw new DataAccessException("schema.sql konnte nicht gelesen werden", e);
         }
     }
 

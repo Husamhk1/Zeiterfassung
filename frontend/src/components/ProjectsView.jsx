@@ -11,7 +11,7 @@ const PROJECT_FIELDS = [
   { name: 'description', label: 'Beschreibung', wide: true },
 ];
 
-const describe = (p) => `${p.projectNumber} – ${p.projectName}${p.kundeName ? ` (${p.kundeName})` : ''}`;
+const describe = (p) => `${p.projectNumber} – ${p.projectName}`;
 
 /**
  * Projekte. Admins verwalten Projekte und ordnen Mitarbeiter zu.
@@ -140,7 +140,6 @@ function MembersPanel({ project, employees, onClose, onSaved }) {
     <div className="edit-panel members-panel">
       <h3>
         Mitarbeiter für {project.projectNumber} – {project.projectName}
-        {project.kundeName ? ` (${project.kundeName})` : ''}
       </h3>
       {error && <Notice type="error">{error}</Notice>}
       <p className="hint">

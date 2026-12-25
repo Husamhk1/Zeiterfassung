@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import timesheet.auth.Access;
+import timesheet.auth.ForbiddenException;
 import timesheet.auth.User;
 import timesheet.dao.EmployeeDao;
 import timesheet.model.Employee;
@@ -32,26 +32,28 @@ public class EmployeeController {
     @GetMapping
     public List<EmployeeDto> list(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me) {
         return employees.findAll().stream()
-                .filter(e -> Access.isSelfOrAdmin(me, e.getId()))
+                .filter(e -> me.isAdmin() || e.getId() == me.employeeId())
                 .map(EmployeeDto::from).toList();
     }
 
     @GetMapping("/{id}")
     public EmployeeDto get(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        Access.requireSelfOrAdmin(me, id, "Kein Zugriff auf andere Mitarbeiter");
+        if (!me.isAdmin() && id != me.employeeId()) {
+            throw new ForbiddenException("Kein Zugriff auf andere Mitarbeiter");
+        }
         return employees.findById(id).map(EmployeeDto::from).orElseThrow(() -> notFound(id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public EmployeeDto create(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @RequestBody EmployeeDto dto) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         return EmployeeDto.from(employees.create(dto.toModel()));
     }
 
     @PutMapping("/{id}")
     public EmployeeDto update(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id, @RequestBody EmployeeDto dto) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         Employee e = dto.toModel();
         if (!employees.update(id, e)) {
             throw notFound(id);
@@ -62,7 +64,7 @@ public class EmployeeController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         if (!employees.delete(id)) {
             throw notFound(id);
         }

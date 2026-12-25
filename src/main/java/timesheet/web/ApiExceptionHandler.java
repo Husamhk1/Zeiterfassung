@@ -2,7 +2,6 @@ package timesheet.web;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,7 +11,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import timesheet.auth.ForbiddenException;
 import timesheet.auth.TooManyAttemptsException;
 import timesheet.auth.UnauthorizedException;
-import timesheet.dao.ConflictException;
+import timesheet.db.DataAccessException;
 import timesheet.model.OverlapException;
 import timesheet.web.Dtos.ErrorDto;
 
@@ -66,19 +65,11 @@ public class ApiExceptionHandler {
         return new ErrorDto(e.getMessage());
     }
 
-    /** Konflikte mit vorhandenen Daten, z. B. doppelte E-Mail oder Löschen eines Mitarbeiters mit Buchungen. */
-    @ExceptionHandler(ConflictException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ErrorDto conflict(ConflictException e) {
-        LOGGER.info("Konflikt: {} ({})", e.getMessage(), e.getCause() == null ? "-" : e.getCause().getMessage());
-        return new ErrorDto(e.getMessage());
-    }
-
-    /** Unerwarteter Datenbankfehler: Details nur ins Log, nicht an den Browser. */
+    /** Datenbank-Konflikte, z. B. doppelte E-Mail oder Löschen eines Mitarbeiters mit Buchungen. */
     @ExceptionHandler(DataAccessException.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public ErrorDto databaseError(DataAccessException e) {
-        LOGGER.error("Datenbankfehler", e);
-        return new ErrorDto("Datenbankfehler – bitte später erneut versuchen");
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorDto conflict(DataAccessException e) {
+        LOGGER.warn("Datenbankfehler: {}", e.getMessage(), e.getCause());
+        return new ErrorDto(e.getMessage());
     }
 }

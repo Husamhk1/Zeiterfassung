@@ -403,7 +403,6 @@ export default function HoursComparisonChart({
             {compare ? (allMode ? ' – alle Mitarbeiter' : ' – nach Mitarbeitern') : ''}
           </h3>
           <p className="chart-sub">
-            {filters.kunde ? <strong className="chart-filter">Kunde: {filters.kunde} · </strong> : null}
             Kumuliert über {isYear ? 'das Jahr' : 'den Monat'} – {label(y)} gegenüber {label(y - 1)}
             {compare && !allMode ? ' · durchgezogen = ' + y + ', gestrichelt = ' + (y - 1) : ''}
             {allMode ? ` · Linien = ${y}; Vorjahr ${y - 1} gestrichelt beim Hervorheben` : ''}
