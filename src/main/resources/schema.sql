@@ -1,5 +1,7 @@
 -- Datenbankschema der Zeiterfassung.
 -- Wird beim Start automatisch ausgeführt (CREATE TABLE IF NOT EXISTS).
+-- Übersicht als Bild und Beschreibung aller Tabellen: docs/datenschema.png und docs/DATENSCHEMA.md
+-- Neue Tabelle oder Spalte? Dort ebenfalls anpassen (und neue Spalten zusätzlich in Database.migrate()).
 
 CREATE TABLE IF NOT EXISTS employees (
     employee_id INTEGER PRIMARY KEY AUTOINCREMENT,
