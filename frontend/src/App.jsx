@@ -49,7 +49,7 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [roleRequests, setRoleRequests] = useState([]); // offene Anfragen (nur für Admins)
-  // Gemeinsamer Kunden-Filter für Zeit buchen, Buchungen und Projekte ('' = alle); wird im Browser gemerkt
+  // Gemeinsamer Kunden-Filter für Zeit buchen und Buchungen ('' = alle); wird im Browser gemerkt
   const [kunde, setKundeState] = useState(() => {
     try {
       return localStorage.getItem('zeiterfassung.kunde') || '';
@@ -241,12 +241,12 @@ export default function App() {
 
       <main className="content">
         {loadError && <Notice type="error">{loadError}</Notice>}
-        {kunde && ['book', 'records', 'projects'].includes(tab) && (
+        {kunde && ['book', 'records'].includes(tab) && (
           <div className="kunde-filter-bar" role="status">
             <Filter size={15} aria-hidden="true" />
             <span>
               Gefiltert nach Kunde: <strong>{kunde}</strong>
-              <span className="muted"> · gilt für Zeit buchen, Buchungen und Projekte</span>
+              <span className="muted"> · gilt für Zeit buchen und Buchungen</span>
             </span>
             <button type="button" className="link with-icon" onClick={() => setKunde('')}>
               <X size={14} aria-hidden="true" /> Filter aufheben
@@ -305,14 +305,7 @@ export default function App() {
         )}
 
         {tab === 'projects' && (
-          <ProjectsView
-            isAdmin={isAdmin}
-            projects={projects}
-            employees={employees}
-            onChanged={reloadMasterData}
-            kunde={kunde}
-            onKundeChange={setKunde}
-          />
+          <ProjectsView isAdmin={isAdmin} projects={projects} employees={employees} onChanged={reloadMasterData} />
         )}
 
         {tab === 'users' && isAdmin && (

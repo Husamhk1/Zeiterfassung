@@ -555,6 +555,4 @@ td.muted { min-width: 140px; }
 .kunde-filter-bar svg { flex: none; }
 .kunde-filter-bar > span { flex: 1 1 0; min-width: 180px; }
 .kunde-filter-bar .link { white-space: nowrap; }
-.project-filters { display: flex; align-items: flex-end; gap: 14px; margin: 4px 0 14px; flex-wrap: wrap; }
-.project-filters label { min-width: 220px; }
 .link.with-icon { display: inline-flex; align-items: center; gap: 4px; }
