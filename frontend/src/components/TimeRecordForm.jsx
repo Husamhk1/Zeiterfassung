@@ -27,6 +27,8 @@ function interval(r, day) {
   return { start, end };
 }
 
+const NO_KUNDE = '__ohne__';
+
 function emptyRecord(employees, projects, defaultEmployeeId) {
   const preferred = employees.find((e) => e.id === defaultEmployeeId);
   const firstBookable = projects.find((p) => p.bookable !== false);
@@ -58,6 +60,8 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   // Buchung, die über die Tagesübersicht zum Bearbeiten geladen wurde (nur im Modus „Neu buchen“)
   const [editing, setEditing] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // Kunden-Auswahl filtert die Projektliste ('' = alle Kunden, NO_KUNDE = Projekte ohne Kunde)
+  const [kundeFilter, setKundeFilter] = useState('');
   const [dayInfo, setDayInfo] = useState(null);
   const editId = initial?.id ?? editing?.id ?? null;
 
@@ -86,7 +90,20 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
 
   // Nur buchbare Projekte anbieten – beim Bearbeiten bleibt das bisherige Projekt immer wählbar
-  const projectOptions = projects.filter((p) => p.bookable !== false || p.id === initial?.projectId);
+  const bookableProjects = projects.filter((p) => p.bookable !== false || p.id === initial?.projectId);
+  const kunden = [...new Set(bookableProjects.map((p) => p.kundeName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  const hasProjectsWithoutKunde = bookableProjects.some((p) => !p.kundeName);
+  const matchesKunde = (p, k) => !k || (k === NO_KUNDE ? !p.kundeName : p.kundeName === k);
+  const projectOptions = bookableProjects.filter((p) => matchesKunde(p, kundeFilter));
+
+  function changeKunde(value) {
+    setKundeFilter(value);
+    const current = projects.find((p) => String(p.id) === String(form.projectId));
+    if (!current || !matchesKunde(current, value)) {
+      const first = bookableProjects.find((p) => matchesKunde(p, value));
+      setForm((f) => ({ ...f, projectId: first?.id ?? '' }));
+    }
+  }
 
   const minutes = previewMinutes(form.startTime, form.endTime, form.breakMinutes);
   const nextDay = form.startTime && form.endTime && form.endTime <= form.startTime;
@@ -145,6 +162,9 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
     setDayInfo(null);
     setConfirmDelete(null);
     setEditing(r);
+    // Gefiltert auf einen anderen Kunden? Dann Filter lösen, damit das Projekt der Buchung sichtbar ist
+    const p = projects.find((x) => x.id === r.projectId);
+    if (p && !matchesKunde(p, kundeFilter)) setKundeFilter('');
     setForm({
       employeeId: r.employeeId,
       projectId: r.projectId,
@@ -244,7 +264,7 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
         </div>
       )}
 
-      <div className={fixedEmployeeId ? 'grid-1' : 'grid-2'}>
+      <div className={fixedEmployeeId ? 'grid-2' : 'grid-3'}>
         {!fixedEmployeeId && (
           <label>
             Mitarbeiter
@@ -258,11 +278,25 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
           </label>
         )}
         <label>
+          Kunde
+          <select value={kundeFilter} onChange={(e) => changeKunde(e.target.value)}>
+            <option value="">Alle Kunden</option>
+            {kunden.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+            {hasProjectsWithoutKunde && <option value={NO_KUNDE}>Ohne Kunde</option>}
+          </select>
+        </label>
+        <label>
           Projekt
           <select value={form.projectId} onChange={set('projectId')} required>
+            {projectOptions.length === 0 && <option value="">Kein Projekt für diesen Kunden</option>}
             {projectOptions.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.projectNumber} – {p.projectName}
+                {!kundeFilter && p.kundeName ? ` (${p.kundeName})` : ''}
                 {p.bookable === false ? ' (nicht mehr zugeordnet)' : ''}
               </option>
             ))}
