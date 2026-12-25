@@ -31,6 +31,16 @@ CREATE TABLE IF NOT EXISTS time_records (
 
 CREATE INDEX IF NOT EXISTS idx_time_records_employee ON time_records (employee_id, start_time);
 
+-- Für spätere Erweiterung (Urlaub, Krankheit, ...)
+CREATE TABLE IF NOT EXISTS absences (
+    absence_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees (employee_id),
+    type        TEXT    NOT NULL,
+    start_date  TEXT    NOT NULL,
+    end_date    TEXT    NOT NULL,
+    CHECK (end_date >= start_date)
+);
+
 -- Benutzerkonten. Jedes Konto gehört zu genau einem Mitarbeiter.
 -- role: ADMIN = Zugriff auf alle Daten, EMPLOYEE = nur eigene Buchungen
 CREATE TABLE IF NOT EXISTS users (

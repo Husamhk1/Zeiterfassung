@@ -12,13 +12,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import timesheet.auth.Access;
 import timesheet.auth.AuthService;
+import timesheet.auth.ForbiddenException;
 import timesheet.auth.Role;
 import timesheet.auth.User;
+import timesheet.dao.RoleRequestDao;
 import timesheet.dao.RoleRequestDao.RoleRequest;
 import timesheet.dao.RoleRequestDao.Status;
-import timesheet.dao.RoleRequestDao;
 import timesheet.dao.UserDao;
 
 /**
@@ -97,7 +97,7 @@ public class RoleRequestController {
 
     @GetMapping
     public List<RequestDto> pending(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         return requests.findPending().stream().map(RequestDto::from).toList();
     }
 
@@ -105,7 +105,7 @@ public class RoleRequestController {
     @PostMapping("/{id}/approve")
     public RequestDto approve(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id,
                               @RequestBody(required = false) ApproveRequest body) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         RoleRequest request = loadPending(id);
         auth.verifyAdminCode(me, body == null ? null : body.adminCode());
         if (!requests.decide(id, Status.APPROVED, me.id())) {
@@ -117,7 +117,7 @@ public class RoleRequestController {
 
     @PostMapping("/{id}/reject")
     public RequestDto reject(@RequestAttribute(AuthInterceptor.CURRENT_USER) User me, @PathVariable int id) {
-        Access.requireAdmin(me);
+        ForbiddenException.requireAdmin(me);
         loadPending(id);
         if (!requests.decide(id, Status.REJECTED, me.id())) {
             throw new IllegalArgumentException("Die Anfrage wurde bereits bearbeitet");

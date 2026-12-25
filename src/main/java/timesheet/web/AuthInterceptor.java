@@ -2,7 +2,6 @@ package timesheet.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import timesheet.auth.AuthService;
 import timesheet.auth.UnauthorizedException;
@@ -13,7 +12,6 @@ import timesheet.auth.User;
  * und legt den angemeldeten Benutzer als Request-Attribut {@value #CURRENT_USER} ab.
  * Registrieren und Anmelden sind ohne Token erlaubt (siehe {@link WebConfig}).
  */
-@Component
 public class AuthInterceptor implements HandlerInterceptor {
 
     public static final String CURRENT_USER = "currentUser";

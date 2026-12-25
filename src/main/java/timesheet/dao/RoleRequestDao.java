@@ -1,16 +1,19 @@
 package timesheet.dao;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Repository;
+import timesheet.db.DataAccessException;
+import timesheet.db.Database;
 
 /** Datenbankzugriff für Anfragen nach Admin-Rechten (Tabelle {@code role_requests}). */
-@Repository
 public class RoleRequestDao {
 
     private static final DateTimeFormatter DB_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
@@ -25,46 +28,40 @@ public class RoleRequestDao {
     private static final String SELECT = "SELECT r.*, u.email, e.first_name, e.last_name FROM role_requests r "
             + "JOIN users u ON u.user_id = r.user_id JOIN employees e ON e.employee_id = u.employee_id ";
 
-    private static final RowMapper<RoleRequest> MAPPER = (rs, row) -> {
-        String decided = rs.getString("decided_at");
-        return new RoleRequest(rs.getInt("request_id"), rs.getInt("user_id"), rs.getString("email"),
-                rs.getString("first_name"), rs.getString("last_name"), rs.getString("reason"),
-                Status.valueOf(rs.getString("status")),
-                LocalDateTime.parse(rs.getString("created_at"), DB_FORMAT),
-                decided == null ? null : LocalDateTime.parse(decided, DB_FORMAT));
-    };
+    private final Database db;
 
-    private final JdbcTemplate jdbc;
-
-    public RoleRequestDao(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public RoleRequestDao(Database db) {
+        this.db = db;
     }
 
-    /** Legt eine offene Anfrage an. Gibt es schon eine offene, lehnt die Datenbank das ab. */
+    /** Legt eine offene Anfrage an. Gibt es schon eine offene, wird das abgelehnt. */
     public RoleRequest create(int userId, String reason) {
-        try {
-            int id = Inserts.insert(jdbc,
-                    "INSERT INTO role_requests (user_id, reason, status, created_at) VALUES (?, ?, 'PENDING', ?)",
-                    userId, reason, LocalDateTime.now().format(DB_FORMAT));
-            return findById(id).orElseThrow();
-        } catch (DataAccessException ex) {
-            throw new ConflictException("Es gibt bereits eine offene Anfrage", ex);
+        String sql = "INSERT INTO role_requests (user_id, reason, status, created_at) VALUES (?, ?, 'PENDING', ?)";
+        try (Connection conn = db.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, userId);
+            ps.setString(2, reason);
+            ps.setString(3, LocalDateTime.now().format(DB_FORMAT));
+            ps.executeUpdate();
+            return findById(DaoUtil.generatedId(ps)).orElseThrow();
+        } catch (SQLException ex) {
+            throw new DataAccessException("Es gibt bereits eine offene Anfrage", ex);
         }
     }
 
     public Optional<RoleRequest> findById(int id) {
-        return jdbc.query(SELECT + "WHERE r.request_id = ?", MAPPER, id).stream().findFirst();
+        List<RoleRequest> list = query(SELECT + "WHERE r.request_id = ?", id);
+        return list.stream().findFirst();
     }
 
     /** Neueste Anfrage eines Benutzers (egal welcher Status), z. B. für „Mein Konto“. */
     public Optional<RoleRequest> findLatestByUser(int userId) {
-        return jdbc.query(SELECT + "WHERE r.user_id = ? ORDER BY r.request_id DESC LIMIT 1", MAPPER, userId)
-                .stream().findFirst();
+        return query(SELECT + "WHERE r.user_id = ? ORDER BY r.request_id DESC LIMIT 1", userId).stream().findFirst();
     }
 
     /** Alle offenen Anfragen, älteste zuerst. */
     public List<RoleRequest> findPending() {
-        return jdbc.query(SELECT + "WHERE r.status = 'PENDING' ORDER BY r.created_at, r.request_id", MAPPER);
+        return query(SELECT + "WHERE r.status = 'PENDING' ORDER BY r.created_at, r.request_id");
     }
 
     /**
@@ -72,8 +69,38 @@ public class RoleRequestDao {
      * so kann eine Anfrage nicht zweimal entschieden werden.
      */
     public boolean decide(int requestId, Status status, Integer decidedBy) {
-        return jdbc.update("UPDATE role_requests SET status = ?, decided_at = ?, decided_by = ? "
-                        + "WHERE request_id = ? AND status = 'PENDING'",
-                status.name(), LocalDateTime.now().format(DB_FORMAT), decidedBy, requestId) == 1;
+        String sql = "UPDATE role_requests SET status = ?, decided_at = ?, decided_by = ? "
+                + "WHERE request_id = ? AND status = 'PENDING'";
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status.name());
+            ps.setString(2, LocalDateTime.now().format(DB_FORMAT));
+            ps.setObject(3, decidedBy);
+            ps.setInt(4, requestId);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException ex) {
+            throw new DataAccessException("Anfrage konnte nicht gespeichert werden", ex);
+        }
+    }
+
+    private List<RoleRequest> query(String sql, Object... params) {
+        try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                List<RoleRequest> result = new ArrayList<>();
+                while (rs.next()) {
+                    String decided = rs.getString("decided_at");
+                    result.add(new RoleRequest(rs.getInt("request_id"), rs.getInt("user_id"), rs.getString("email"),
+                            rs.getString("first_name"), rs.getString("last_name"), rs.getString("reason"),
+                            Status.valueOf(rs.getString("status")),
+                            LocalDateTime.parse(rs.getString("created_at"), DB_FORMAT),
+                            decided == null ? null : LocalDateTime.parse(decided, DB_FORMAT)));
+                }
+                return result;
+            }
+        } catch (SQLException ex) {
+            throw new DataAccessException("Anfragen konnten nicht gelesen werden", ex);
+        }
     }
 }

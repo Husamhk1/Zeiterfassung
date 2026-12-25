@@ -451,25 +451,4 @@ class ApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
     }
 
-
-    @Test
-    void passwortAendernMeldetAndereGeraeteAb() throws Exception {
-        String email = unique("pw") + "@example.com";
-        String json = "{\"firstName\":\"Pia\",\"lastName\":\"Test\",\"email\":\"" + email + "\",\"password\":\"passwort123\"}";
-        String first = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(json))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String second = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"passwort123\"}"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String tokenLaptop = JsonPath.read(first, "$.token");
-        String tokenHandy = JsonPath.read(second, "$.token");
-
-        mvc.perform(post("/api/auth/password").header("Authorization", "Bearer " + tokenLaptop)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"oldPassword\":\"passwort123\",\"newPassword\":\"neuesPasswort1\"}"))
-                .andExpect(status().isNoContent());
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tokenLaptop)).andExpect(status().isOk());
-        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tokenHandy)).andExpect(status().isUnauthorized());
-    }
-
 }

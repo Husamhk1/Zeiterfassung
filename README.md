@@ -15,10 +15,6 @@ Funktionen:
   **Tagesübersicht** alle Buchungen des Tages mit Summe und Lücken; jede Buchung lässt sich dort direkt
   **bearbeiten oder löschen**. „Anschließend buchen“ setzt den Beginn auf das Ende der letzten Buchung. **Überschneidungen** werden erkannt und vom Server abgelehnt (409); direkt
   aneinander anschließende Zeiten (Ende 11:30, Beginn 11:30) sind erlaubt
-- **Gemeinsamer Kunden-Filter:** Die Auswahl **Kunde** gilt zusammen für „Buchungen“ (Liste, Summen, Grafik,
-  Export) und „Zeit buchen“ (Projektauswahl). Die Projekte-Ansicht zeigt immer alle Projekte mit Spalte „Kunde“. Ein Hinweis oben zeigt den aktiven
-  Kunden und hebt den Filter mit einem Klick auf; der Browser merkt sich die Auswahl. Ohne Filter steht der Kunde
-  in Klammern hinter jedem Projekt
 - **Parallel für verschiedene Kunden:** Für einen **anderen Kunden** darf sich eine Buchung zeitlich überschneiden
   (z. B. 8–12 Uhr Kunde A, 10–14 Uhr Kunde B); beide Zeiten zählen für ihren Kunden voll, die Tagesübersicht
   markiert sie als „parallel“. Für **denselben Kunden** – oder wenn ein Projekt noch keinen Kunden hat – bleibt
@@ -154,7 +150,7 @@ In `src/main/resources/application.properties`:
 
 **Neue Spalten in bestehenden Datenbanken:** `schema.sql` legt Tabellen nur an, wenn sie fehlen
 (`CREATE TABLE IF NOT EXISTS`) – eine neue Spalte kommt so nicht in eine vorhandene Datenbank. Dafür gibt es
-`Database.migrate()` in `src/main/java/timesheet/db/Database.java`: Dort wird sie mit `addColumnIfMissing(...)` beim Start ergänzt (Beispiel: `projects.kunde_name`).
+`Database.migrate()`: Dort wird sie mit `addColumnIfMissing(...)` beim Start ergänzt (Beispiel: `projects.kunde_name`).
 Neue Spalte also immer an **beiden** Stellen eintragen: in `schema.sql` und in `migrate()`.
 
 Alles lässt sich auch beim Start überschreiben, z. B. `--zeiterfassung.db=C:\daten\zeit.db`
@@ -174,7 +170,7 @@ Außer Registrieren und Anmelden braucht jede Anfrage den Header `Authorization:
 | POST    | `/api/auth/login`            | Anmelden (`email`, `password`) → Token                     |
 | POST    | `/api/auth/logout`           | Abmelden (Token wird ungültig)                             |
 | GET     | `/api/auth/me`               | Angemeldeter Benutzer mit Rolle                            |
-| POST    | `/api/auth/password`         | Passwort ändern – meldet alle anderen Geräte/Sitzungen ab  |
+| POST    | `/api/auth/password`         | Passwort ändern                                            |
 | GET     | `/api/users`                 | Alle Konten (nur Admin)                                    |
 | PUT     | `/api/users/{id}/role`       | Rolle ändern, `{"role":"ADMIN","adminCode":"…"}` – Code Pflicht; Mitarbeiter nur eigene Rolle; 429 nach 5 Fehlversuchen |
 | DELETE  | `/api/users/{id}`            | Konto löschen (nur Admin)                                  |
@@ -233,28 +229,16 @@ Antwort zusätzlich mit `id`, `workMinutes` (hier 480) und `endsNextDay`.
 
 Mitarbeiter und Projekte, die noch Buchungen haben, können nicht gelöscht werden.
 
-## Datenschema
-
-![Datenschema der Zeiterfassung](docs/datenschema.png)
-
-Quelle der Grafik: `docs/datenschema.html`. Nach Änderungen an `schema.sql` dort anpassen, im Browser öffnen
-und neu als Bild speichern.
-
 ## Aufbau
 
 ```
 src/main/java/timesheet/
-├── ZeiterfassungApplication.java   Start (Spring findet alle Bausteine über ihre Annotationen)
-├── DemoData.java                   Beispieldaten, nur mit zeiterfassung.demo=true
-├── web/                            @RestController, Anmelde-Prüfung, JSON-Objekte (Dtos), Fehlerbehandlung
-├── service/                        @Service: Regeln für Buchungen (Überschneidung, Transaktion)
-├── auth/                           AuthService, Rechteprüfung (Access), Passwort-Hashing (PBKDF2), Rollen
-├── dao/                            @Repository: SQL mit JdbcTemplate
-├── model/                          Employee, Project, TimeRecord, Validation
-└── db/                             DataSource, Schema + Migration (src/main/resources/schema.sql)
-
-Ablauf einer Anfrage:  Browser → AuthInterceptor (Token prüfen) → Controller (Rechte: Access)
-                       → Service (Regeln, Transaktion) → DAO (SQL) → SQLite
+├── ZeiterfassungApplication.java   Start, Konfiguration, Demo-Daten
+├── auth/                           Konten, Passwort-Hashing (PBKDF2), Anmeldung, Rollen
+├── web/                            REST-Controller, Anmelde-Prüfung, JSON-Objekte, Fehlerbehandlung
+├── dao/                            Datenbankzugriff (JDBC)
+├── model/                          Employee, Project, TimeRecord (mit Validierung)
+└── db/                             Verbindung + Schema (src/main/resources/schema.sql)
 
 frontend/src/
 ├── App.jsx                         Reiter und Laden der Stammdaten
@@ -277,5 +261,5 @@ frontend/src/
 - E-Mail-Bestätigung bei der Registrierung und „Passwort vergessen“
 - Schutz gegen viele falsche Anmeldeversuche (Rate-Limit)
 - HTTPS beim Betrieb im Netzwerk (z. B. hinter einem Reverse-Proxy)
-- Abwesenheiten (Urlaub, Krankheit) erfassen
+- Abwesenheiten (Urlaub, Krankheit) erfassen – Tabelle `absences` ist vorbereitet
 - Export als CSV/PDF, Überstundenkonto, Wochenansicht

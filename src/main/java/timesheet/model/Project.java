@@ -15,16 +15,15 @@ public class Project {
         this(null, projectNumber, projectName, kundeName, description);
     }
 
-    /**
-     * {@code kundeName} darf hier leer sein: Projekte, die vor der Spalte angelegt wurden, haben keinen Kunden.
-     * Pflicht ist der Kunde beim Anlegen und Ändern über die API (siehe {@code Dtos.ProjectDto.toModel}).
-     */
+    // Reihenfolge bewusst: Nummer vor Name (früher waren die beiden vertauscht)
+    // kundeName darf hier leer sein: Projekte, die vor der neuen Spalte angelegt wurden, haben keinen Kunden.
+    // Pflicht ist der Kunde nur beim Anlegen/Ändern über die API (siehe Dtos.ProjectDto.toModel).
     public Project(Integer id, String projectNumber, String projectName, String kundeName, String description) {
         this.id = id;
-        this.projectNumber = Validation.requireText(projectNumber, "Projektnummer");
-        this.projectName = Validation.requireText(projectName, "Projektname");
-        this.kundeName = Validation.blankToNull(kundeName);
-        this.description = Validation.blankToNull(description);
+        this.projectNumber = Employee.requireText(projectNumber, "Projektnummer");
+        this.projectName = Employee.requireText(projectName, "Projektname");
+        this.kundeName = kundeName == null || kundeName.isBlank() ? null : kundeName.trim();
+        this.description = description;
     }
 
     public Integer getId() { return id; }
