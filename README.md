@@ -231,6 +231,13 @@ Antwort zusätzlich mit `id`, `workMinutes` (hier 480) und `endsNextDay`.
 
 Mitarbeiter und Projekte, die noch Buchungen haben, können nicht gelöscht werden.
 
+## Datenschema
+
+![Datenschema der Zeiterfassung](docs/datenschema.png)
+
+Alle Tabellen, Beziehungen und Regeln sind in [`docs/DATENSCHEMA.md`](docs/DATENSCHEMA.md) beschrieben.
+Die Grafik entsteht aus `docs/datenschema.html`.
+
 ## Aufbau
 
 ```
