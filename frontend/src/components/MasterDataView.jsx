@@ -12,7 +12,7 @@ import { Pencil, Trash2 } from 'lucide-react';
  */
 export default function MasterDataView({
   title, singular, api, fields, items, onChanged, describe, readOnly,
-  extraColumns = [], extraActions, panel, intro,
+  extraColumns = [], extraActions, panel, intro, emptyText = 'Noch keine Einträge.',
   canCreate = !readOnly, canModify = !readOnly,
 }) {
   const empty = Object.fromEntries(fields.map((f) => [f.name, '']));
@@ -108,7 +108,7 @@ export default function MasterDataView({
       {panel}
 
       {items.length === 0 ? (
-        <p className="empty">Noch keine Einträge.</p>
+        <p className="empty">{emptyText}</p>
       ) : (
         <div className="table-wrap">
           <table>

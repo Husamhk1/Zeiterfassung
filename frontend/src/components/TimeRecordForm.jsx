@@ -27,8 +27,6 @@ function interval(r, day) {
   return { start, end };
 }
 
-const NO_KUNDE = '__ohne__';
-
 function emptyRecord(employees, projects, defaultEmployeeId) {
   const preferred = employees.find((e) => e.id === defaultEmployeeId);
   const firstBookable = projects.find((p) => p.bookable !== false);
@@ -48,7 +46,9 @@ function emptyRecord(employees, projects, defaultEmployeeId) {
  * Mit `initial` wird eine vorhandene Buchung bearbeitet.
  * Mit `fixedEmployeeId` (Mitarbeiter-Ansicht) wird immer für diese Person gebucht, ohne Auswahl.
  */
-export default function TimeRecordForm({ employees, projects, initial, onSaved, onCancel, fixedEmployeeId, defaultEmployeeId }) {
+export default function TimeRecordForm({
+  employees, projects, initial, onSaved, onCancel, fixedEmployeeId, defaultEmployeeId, kunde, onKundeChange,
+}) {
   const [form, setForm] = useState(() => {
     const base = initial ? { ...initial, comment: initial.comment ?? '' } : emptyRecord(employees, projects, defaultEmployeeId);
     return fixedEmployeeId ? { ...base, employeeId: fixedEmployeeId } : base;
@@ -60,8 +60,12 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   // Buchung, die über die Tagesübersicht zum Bearbeiten geladen wurde (nur im Modus „Neu buchen“)
   const [editing, setEditing] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
-  // Kunden-Auswahl filtert die Projektliste ('' = alle Kunden, NO_KUNDE = Projekte ohne Kunde)
-  const [kundeFilter, setKundeFilter] = useState('');
+  // Kunden-Auswahl filtert die Projektliste ('' = alle Kunden). Unter „Zeit buchen“ ist es der gemeinsame
+  // Filter der App (kunde/onKundeChange); beim Bearbeiten aus der Buchungsliste ein eigener, leerer Filter.
+  const [localKunde, setLocalKunde] = useState('');
+  const shared = onKundeChange != null;
+  const kundeFilter = shared ? kunde || '' : localKunde;
+  const setKundeFilter = shared ? onKundeChange : setLocalKunde;
   const [dayInfo, setDayInfo] = useState(null);
   const editId = initial?.id ?? editing?.id ?? null;
 
@@ -92,9 +96,19 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
   // Nur buchbare Projekte anbieten – beim Bearbeiten bleibt das bisherige Projekt immer wählbar
   const bookableProjects = projects.filter((p) => p.bookable !== false || p.id === initial?.projectId);
   const kunden = [...new Set(bookableProjects.map((p) => p.kundeName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
-  const hasProjectsWithoutKunde = bookableProjects.some((p) => !p.kundeName);
-  const matchesKunde = (p, k) => !k || (k === NO_KUNDE ? !p.kundeName : p.kundeName === k);
+  const matchesKunde = (p, k) => !k || p.kundeName === k;
   const projectOptions = bookableProjects.filter((p) => matchesKunde(p, kundeFilter));
+
+  // Gemeinsamer Filter gesetzt, aber das vorgewählte Projekt gehört zu einem anderen Kunden? Passend vorwählen.
+  useEffect(() => {
+    if (initial || editing || !kundeFilter) return;
+    const current = projects.find((p) => String(p.id) === String(form.projectId));
+    if (!current || !matchesKunde(current, kundeFilter)) {
+      const first = bookableProjects.find((p) => matchesKunde(p, kundeFilter));
+      if (first) setForm((f) => ({ ...f, projectId: first.id }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kundeFilter, projects]);
 
   function changeKunde(value) {
     setKundeFilter(value);
@@ -286,7 +300,6 @@ export default function TimeRecordForm({ employees, projects, initial, onSaved, 
                 {k}
               </option>
             ))}
-            {hasProjectsWithoutKunde && <option value={NO_KUNDE}>Ohne Kunde</option>}
           </select>
         </label>
         <label>

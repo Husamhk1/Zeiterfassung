@@ -8,10 +8,9 @@ import HoursComparisonChart from './HoursComparisonChart.jsx';
 import { Pencil, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 
 /** Liste der Buchungen mit Filter, Summen, Bearbeiten und Löschen. */
-export default function RecordsView({ employees, projects, isAdmin }) {
+export default function RecordsView({ employees, projects, isAdmin, kunde = '', onKundeChange = () => {} }) {
   const [employeeId, setEmployeeId] = useState('');
   const [projectId, setProjectId] = useState('');
-  const [kunde, setKunde] = useState('');
   const [month, setMonth] = useState(currentMonth());
   const [records, setRecords] = useState([]);
   const [error, setError] = useState(null);
@@ -82,7 +81,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
   // Projektauswahl: bei gewähltem Kunden nur dessen Projekte
   const projectOptions = kunde ? projects.filter((p) => p.kundeName === kunde) : projects;
   function changeKunde(value) {
-    setKunde(value);
+    onKundeChange(value);
     const p = projects.find((x) => String(x.id) === String(projectId));
     if (value && p && p.kundeName !== value) setProjectId('');
   }
@@ -148,7 +147,7 @@ export default function RecordsView({ employees, projects, isAdmin }) {
           <label>
             Kunde
             <select value={kunde} onChange={(e) => changeKunde(e.target.value)}>
-              <option value="">Alle</option>
+              <option value="">Alle Kunden</option>
               {kunden.map((k) => (
                 <option key={k} value={k}>
                   {k}

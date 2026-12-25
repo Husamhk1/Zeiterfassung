@@ -9,7 +9,7 @@ import AccountView from './components/AccountView.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import Notice from './components/Notice.jsx';
 import BrandMark from './components/BrandMark.jsx';
-import { Clock, ListChecks, Users, FolderKanban, ShieldCheck, UserCircle, LogOut } from 'lucide-react';
+import { Clock, ListChecks, Users, FolderKanban, ShieldCheck, UserCircle, LogOut, Filter, X } from 'lucide-react';
 import { BRAND } from './brand.js';
 
 function tabsFor(isAdmin) {
@@ -49,6 +49,23 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [roleRequests, setRoleRequests] = useState([]); // offene Anfragen (nur für Admins)
+  // Gemeinsamer Kunden-Filter für Zeit buchen, Buchungen und Projekte ('' = alle); wird im Browser gemerkt
+  const [kunde, setKundeState] = useState(() => {
+    try {
+      return localStorage.getItem('zeiterfassung.kunde') || '';
+    } catch {
+      return '';
+    }
+  });
+  const setKunde = useCallback((value) => {
+    setKundeState(value || '');
+    try {
+      if (value) localStorage.setItem('zeiterfassung.kunde', value);
+      else localStorage.removeItem('zeiterfassung.kunde');
+    } catch {
+      /* privater Modus – dann eben nicht merken */
+    }
+  }, []);
 
   const isAdmin = me?.role === 'ADMIN';
 
@@ -88,6 +105,11 @@ export default function App() {
       setRoleRequests([]);
     }
   }, []);
+
+  // Gemerkter Kunde existiert nicht mehr (umbenannt, Projekt gelöscht)? Dann Filter aufheben
+  useEffect(() => {
+    if (kunde && projects.length > 0 && !projects.some((p) => p.kundeName === kunde)) setKunde('');
+  }, [projects, kunde, setKunde]);
 
   // Bei jedem Reiterwechsel neu laden, damit z. B. frisch registrierte Mitarbeiter sofort sichtbar sind
   useEffect(() => {
@@ -219,6 +241,18 @@ export default function App() {
 
       <main className="content">
         {loadError && <Notice type="error">{loadError}</Notice>}
+        {kunde && ['book', 'records', 'projects'].includes(tab) && (
+          <div className="kunde-filter-bar" role="status">
+            <Filter size={15} aria-hidden="true" />
+            <span>
+              Gefiltert nach Kunde: <strong>{kunde}</strong>
+              <span className="muted"> · gilt für Zeit buchen, Buchungen und Projekte</span>
+            </span>
+            <button type="button" className="link with-icon" onClick={() => setKunde('')}>
+              <X size={14} aria-hidden="true" /> Filter aufheben
+            </button>
+          </div>
+        )}
         {isAdmin && roleRequests.length > 0 && tab !== 'users' && (
           <Notice type="info">
             {roleRequests.length === 1
@@ -254,20 +288,31 @@ export default function App() {
                   fixedEmployeeId={isAdmin ? null : me.employee?.id}
                   defaultEmployeeId={me.employee?.id}
                   onSaved={(r, summary) => setSaved(summary)}
+                  kunde={kunde}
+                  onKundeChange={setKunde}
                 />
               </>
             )}
           </section>
         )}
 
-        {tab === 'records' && <RecordsView employees={employees} projects={projects} isAdmin={isAdmin} />}
+        {tab === 'records' && (
+          <RecordsView employees={employees} projects={projects} isAdmin={isAdmin} kunde={kunde} onKundeChange={setKunde} />
+        )}
 
         {tab === 'employees' && isAdmin && (
           <EmployeesView me={me} employees={employees} onChanged={reloadMasterData} onMeChanged={refreshMe} />
         )}
 
         {tab === 'projects' && (
-          <ProjectsView isAdmin={isAdmin} projects={projects} employees={employees} onChanged={reloadMasterData} />
+          <ProjectsView
+            isAdmin={isAdmin}
+            projects={projects}
+            employees={employees}
+            onChanged={reloadMasterData}
+            kunde={kunde}
+            onKundeChange={setKunde}
+          />
         )}
 
         {tab === 'users' && isAdmin && (
