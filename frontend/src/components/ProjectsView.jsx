@@ -11,14 +11,40 @@ const PROJECT_FIELDS = [
   { name: 'description', label: 'Beschreibung', wide: true },
 ];
 
-const describe = (p) => `${p.projectNumber} – ${p.projectName}`;
+const describe = (p) => `${p.projectNumber} – ${p.projectName}${p.kundeName ? ` (${p.kundeName})` : ''}`;
+
+/** Auswahl „Kunde“ über der Projekttabelle – derselbe Filter wie unter Zeit buchen und Buchungen. */
+function KundeFilter({ projects, shown, kunde, onKundeChange }) {
+  const kunden = [...new Set(projects.map((p) => p.kundeName).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  return (
+    <div className="filters project-filters">
+      <label>
+        Kunde
+        <select value={kunde} onChange={(e) => onKundeChange(e.target.value)}>
+          <option value="">Alle Kunden</option>
+          {kunden.map((k) => (
+            <option key={k} value={k}>
+              {k}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="muted small">
+        {kunde ? `${shown} von ${projects.length} Projekten` : `${projects.length} Projekte`}
+      </span>
+    </div>
+  );
+}
 
 /**
  * Projekte. Admins verwalten Projekte und ordnen Mitarbeiter zu.
  * Ein Projekt ohne Zuordnung ist für alle offen.
  */
-export default function ProjectsView({ isAdmin, projects, employees, onChanged }) {
+export default function ProjectsView({ isAdmin, projects, employees, onChanged, kunde = '', onKundeChange = () => {} }) {
   const [assigning, setAssigning] = useState(null);
+  const visible = isAdmin ? projects : projects.filter((p) => p.bookable !== false);
+  const filtered = kunde ? visible.filter((p) => p.kundeName === kunde) : visible;
+  const filter = <KundeFilter projects={visible} shown={filtered.length} kunde={kunde} onKundeChange={onKundeChange} />;
 
   if (!isAdmin) {
     return (
@@ -27,16 +53,20 @@ export default function ProjectsView({ isAdmin, projects, employees, onChanged }
         singular="Projekt"
         api={projectsApi}
         fields={PROJECT_FIELDS}
-        items={projects.filter((p) => p.bookable !== false)}
+        items={filtered}
+        emptyText={kunde ? `Keine Projekte für ${kunde}.` : undefined}
         onChanged={onChanged}
         describe={describe}
         canCreate
         canModify={false}
         intro={
-          <p className="hint">
-            Auf diese Projekte kannst du Zeit buchen. Neue Projekte, die du anlegst, sind für alle offen.
-            Ändern oder löschen können Projekte nur Admins.
-          </p>
+          <>
+            <p className="hint">
+              Auf diese Projekte kannst du Zeit buchen. Neue Projekte, die du anlegst, sind für alle offen.
+              Ändern oder löschen können Projekte nur Admins.
+            </p>
+            {filter}
+          </>
         }
       />
     );
@@ -53,14 +83,18 @@ export default function ProjectsView({ isAdmin, projects, employees, onChanged }
       singular="Projekt"
       api={projectsApi}
       fields={PROJECT_FIELDS}
-      items={projects}
+      items={filtered}
+      emptyText={kunde ? `Keine Projekte für ${kunde}.` : undefined}
       onChanged={onChanged}
       describe={describe}
       intro={
-        <p className="hint">
-          Projekte ohne zugeordnete Mitarbeiter sind für alle offen. Sobald du Mitarbeiter zuordnest,
-          können nur noch diese auf das Projekt buchen.
-        </p>
+        <>
+          <p className="hint">
+            Projekte ohne zugeordnete Mitarbeiter sind für alle offen. Sobald du Mitarbeiter zuordnest,
+            können nur noch diese auf das Projekt buchen.
+          </p>
+          {filter}
+        </>
       }
       extraColumns={[
         {
@@ -140,6 +174,7 @@ function MembersPanel({ project, employees, onClose, onSaved }) {
     <div className="edit-panel members-panel">
       <h3>
         Mitarbeiter für {project.projectNumber} – {project.projectName}
+        {project.kundeName ? ` (${project.kundeName})` : ''}
       </h3>
       {error && <Notice type="error">{error}</Notice>}
       <p className="hint">
